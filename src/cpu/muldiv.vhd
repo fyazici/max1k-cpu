@@ -20,7 +20,7 @@ entity divremu is
 end entity divremu;
 
 architecture rtl of divremu is
-  type t_state is (S_idle, S_loop, S_rem, S_done);
+  type t_state is (S_idle, S_loop, S_rem);
   signal state : t_state := S_idle;
 
   signal ctr : natural range 0 to DW - 1;
@@ -28,12 +28,14 @@ architecture rtl of divremu is
   signal mr  : signed(DW downto 0);
   signal qr  : std_logic_vector(DW - 1 downto 0);
 begin
+
   PROC_SEQ : process (clk)
     variable ar_next : signed(DW downto 0);
     variable qr_next : std_logic_vector(DW - 1 downto 0);
   begin
     if rising_edge(clk) then
       if reset = '1' then
+        done  <= '0';
         state <= S_idle;
       else
         done <= '0';
@@ -67,13 +69,12 @@ begin
               state <= S_rem;
             end if;
           when S_rem =>
+            ar_next := ar;
             if ar < 0 then
-              ar <= ar + mr;
+              ar_next := ar + mr;
             end if;
-            state <= S_done;
-          when S_done =>
             q     <= std_logic_vector(qr);
-            r     <= std_logic_vector(ar(DW - 1 downto 0));
+            r     <= std_logic_vector(ar_next(DW - 1 downto 0));
             done  <= '1';
             state <= S_idle;
         end case;
