@@ -200,12 +200,14 @@ architecture rtl of muldiv is
   constant C_MUL_LATENCY : natural                          := 2;
   signal ctr             : natural range 0 to C_MUL_LATENCY := 0;
 
-  signal div_start : std_logic;
-  signal div_done  : std_logic;
-  signal done      : std_logic := '0';
+  signal divrem_start : std_logic;
+  signal divrem_done  : std_logic;
+  signal done         : std_logic := '0';
 
-  type t_state is (S_idle, S_reg, S_mul, S_div);
+  type t_state is (S_idle, S_reg, S_mul, S_divrem);
   signal state : t_state := S_idle;
+
+  signal op_i : std_logic_vector(2 downto 0);
 
   signal op_a  : std_logic_vector(32 downto 0) := (others => '0');
   signal op_b  : std_logic_vector(32 downto 0) := (others => '0');
@@ -213,76 +215,133 @@ architecture rtl of muldiv is
   signal div_q : std_logic_vector(32 downto 0) := (others => '0');
   signal div_r : std_logic_vector(32 downto 0) := (others => '0');
 
+  signal dbz : std_logic;
+  signal ovf : std_logic;
+
 begin
 
   stall <= valid and not(done);
+
+  dbz <= '1' when (y = x"00000000") else
+    '0';
+  ovf <= '1' when (x = x"80000000" and y = x"FFFFFFFF") else
+    '0';
 
   PROC_SEQ : process (clk)
   begin
     if rising_edge(clk) then
       if reset = '1' then
-        div_start <= '0';
-        done      <= '0';
-        state     <= S_idle;
+        divrem_start <= '0';
+        done         <= '0';
+        op_i         <= (others => '0');
+        state        <= S_idle;
       else
-        div_start <= '0';
-        done      <= '0';
+        divrem_start <= '0';
+        done         <= '0';
+
+        -- input conditioning
+        case (op_i) is
+          when MULDIVOP_MUL =>
+            op_a <= x(x'high) & x;
+            op_b <= y(y'high) & y;
+          when MULDIVOP_MULH =>
+            op_a <= x(x'high) & x;
+            op_b <= y(y'high) & y;
+          when MULDIVOP_MULHSU =>
+            op_a <= x(x'high) & x;
+            op_b <= '0' & y;
+          when MULDIVOP_MULHU =>
+            op_a <= '0' & x;
+            op_b <= '0' & y;
+          when MULDIVOP_DIV =>
+            op_a <= x(x'high) & x;
+            op_b <= y(y'high) & y;
+          when MULDIVOP_DIVU =>
+            op_a <= '0' & x;
+            op_b <= '0' & y;
+          when MULDIVOP_REM =>
+            op_a <= x(x'high) & x;
+            op_b <= y(y'high) & y;
+          when MULDIVOP_REMU =>
+            op_a <= '0' & x;
+            op_b <= '0' & y;
+          when others     =>
+            op_a <= (others => 'X');
+            op_b <= (others => 'X');
+        end case;
+
         case (state) is
           when S_idle =>
             if valid = '1' and done = '0' then
               -- x and y come 1 cycle later
+              op_i  <= op;
               state <= S_reg;
             end if;
+
           when S_reg =>
-            case (op) is
+            ctr <= C_MUL_LATENCY;
+            case (op_i) is
               when MULDIVOP_MUL =>
-                op_a  <= x(x'high) & x;
-                op_b  <= y(y'high) & y;
-                ctr   <= C_MUL_LATENCY;
                 state <= S_mul;
               when MULDIVOP_MULH =>
-                op_a  <= x(x'high) & x;
-                op_b  <= y(y'high) & y;
-                ctr   <= C_MUL_LATENCY;
                 state <= S_mul;
               when MULDIVOP_MULHSU =>
-                op_a  <= x(x'high) & x;
-                op_b  <= '0' & y;
-                ctr   <= C_MUL_LATENCY;
                 state <= S_mul;
               when MULDIVOP_MULHU =>
-                op_a  <= '0' & x;
-                op_b  <= '0' & y;
-                ctr   <= C_MUL_LATENCY;
                 state <= S_mul;
               when MULDIVOP_DIV =>
-                op_a      <= x(x'high) & x;
-                op_b      <= y(y'high) & y;
-                div_start <= '1';
-                state     <= S_div;
+                if dbz = '1' then
+                  z     <= x"FFFFFFFF";
+                  done  <= '1';
+                  state <= S_idle;
+                elsif ovf = '1' then
+                  z     <= x"80000000";
+                  done  <= '1';
+                  state <= S_idle;
+                else
+                  divrem_start <= '1';
+                  state        <= S_divrem;
+                end if;
               when MULDIVOP_DIVU =>
-                op_a      <= '0' & x;
-                op_b      <= '0' & y;
-                div_start <= '1';
-                state     <= S_div;
+                if dbz = '1' then
+                  z     <= x"FFFFFFFF";
+                  done  <= '1';
+                  state <= S_idle;
+                else
+                  divrem_start <= '1';
+                  state        <= S_divrem;
+                end if;
               when MULDIVOP_REM =>
-                op_a      <= x(x'high) & x;
-                op_b      <= y(y'high) & y;
-                div_start <= '1';
-                state     <= S_div;
+                if dbz = '1' then
+                  z     <= x;
+                  done  <= '1';
+                  state <= S_idle;
+                elsif ovf = '1' then
+                  z     <= x"00000000";
+                  done  <= '1';
+                  state <= S_idle;
+                else
+                  divrem_start <= '1';
+                  state        <= S_divrem;
+                end if;
               when MULDIVOP_REMU =>
-                op_a      <= '0' & x;
-                op_b      <= '0' & y;
-                div_start <= '1';
-                state     <= S_div;
+                if dbz = '1' then
+                  z     <= x;
+                  done  <= '1';
+                  state <= S_idle;
+                else
+                  divrem_start <= '1';
+                  state        <= S_divrem;
+                end if;
               when others =>
                 state <= S_idle;
             end case;
+
           when S_mul =>
             if ctr > 0 then
               ctr <= ctr - 1;
             else
-              case (op) is
+              case (op_i) is
                 when MULDIVOP_MUL =>
                   z <= mul_z(31 downto 0);
                 when MULDIVOP_MULH =>
@@ -297,9 +356,10 @@ begin
               done  <= '1';
               state <= S_idle;
             end if;
-          when S_div =>
-            if div_done = '1' then
-              case (op) is
+
+          when S_divrem =>
+            if divrem_done = '1' then
+              case (op_i) is
                 when MULDIVOP_DIV =>
                   z <= div_q(31 downto 0);
                 when MULDIVOP_DIVU =>
@@ -343,10 +403,10 @@ begin
     (
       clk   => clk,
       reset => reset,
-      start => div_start,
+      start => divrem_start,
       n     => op_a,
       d     => op_b,
-      done  => div_done,
+      done  => divrem_done,
       q     => div_q,
       r     => div_r
     );

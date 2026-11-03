@@ -11,11 +11,11 @@ OBJDUMP := $(PREFIX)-objdump
 CFLAGS  += -std=c99
 CFLAGS  += -march=rv32im_zicsr -mabi=ilp32
 CFLAGS  += -fno-common -ffunction-sections -fdata-sections 
-CFLAGS  += -I./platform -I./doom
-CFLAGS  += -O3
-CFLAGS  += -DNORMALUNIX -DXTERM_VIDEO
+CFLAGS  += -I./platform -I./doom -I./shell
+CFLAGS  += -O3 -flto
+CFLAGS  += -DNORMALUNIX -DVGA_VIDEO #-DXTERM_VIDEO
 
-LDFLAGS += --static -nostartfiles 
+LDFLAGS += --static -nostartfiles -flto=auto
 LDFLAGS += -Tplatform/lscript.ld
 LDFLAGS += -march=rv32im_zicsr -mabi=ilp32
 LDFLAGS += -Wl,-Map=$(TARGET).map -Wl,--cref
@@ -29,7 +29,7 @@ TARGET    := bin/riscv_doom
 OBJDIR    := obj
 
 # --- Define Your Two Source Directories ---
-SRCDIRS   := platform doom
+SRCDIRS   := platform shell doom
 
 # --- File Discovery and Mapping ---
 # 1. Use wildcard to find all .c files inside both specified directories

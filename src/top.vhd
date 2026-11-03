@@ -28,7 +28,10 @@ entity top is
     FLASH_DI   : out std_logic;
     FLASH_DO   : in std_logic;
     FT2232H_RX : out std_logic;
-    FT2232H_TX : in std_logic
+    FT2232H_TX : in std_logic;
+    USER_DIO   : inout std_logic_vector(14 downto 0);
+    PIO        : inout std_logic_vector(7 downto 0);
+    AIN        : inout std_logic_vector(7 downto 0)
   );
 end entity top;
 
@@ -143,6 +146,26 @@ architecture rtl of top is
   signal wb_mem_cyc_r1  : std_logic;
   signal wb_mem_ack_r1  : std_logic;
 
+  -- vga dma interface
+  signal wb_vdma_adr  : std_logic_vector(31 downto 0);
+  signal wb_vdma_din  : std_logic_vector(31 downto 0);
+  signal wb_vdma_dout : std_logic_vector(31 downto 0) := (others => '0');
+  signal wb_vdma_we   : std_logic                     := '0';
+  signal wb_vdma_sel  : std_logic_vector(3 downto 0)  := (others => '0');
+  signal wb_vdma_stb  : std_logic;
+  signal wb_vdma_cyc  : std_logic;
+  signal wb_vdma_ack  : std_logic;
+
+  -- vga csr intf
+  signal wb_vcsr_adr  : std_logic_vector(31 downto 0);
+  signal wb_vcsr_din  : std_logic_vector(31 downto 0);
+  signal wb_vcsr_dout : std_logic_vector(31 downto 0);
+  signal wb_vcsr_we   : std_logic;
+  signal wb_vcsr_sel  : std_logic_vector(3 downto 0);
+  signal wb_vcsr_stb  : std_logic;
+  signal wb_vcsr_cyc  : std_logic;
+  signal wb_vcsr_ack  : std_logic;
+
   -- gpio intf
   signal wb_gpio0_adr  : std_logic_vector(31 downto 0);
   signal wb_gpio0_din  : std_logic_vector(31 downto 0);
@@ -204,6 +227,13 @@ architecture rtl of top is
   signal gpio0_o : std_logic_vector(31 downto 0);
   signal gpio0_t : std_logic_vector(31 downto 0);
 
+  -- vga
+  signal vga_hsync : std_logic;
+  signal vga_vsync : std_logic;
+  signal vga_rout  : std_logic_vector(7 downto 0);
+  signal vga_gout  : std_logic_vector(7 downto 0);
+  signal vga_bout  : std_logic_vector(7 downto 0);
+
 begin
 
   GEN_GPIO0 : for I in 0 to 7 generate
@@ -212,12 +242,19 @@ begin
     gpio0_i(I) <= led(I);
   end generate;
 
-  -- led(7)          <= reset;
-  -- led(6)          <= cpu_reset;
-  -- led(5)          <= wb_boot_cyc;
-  -- led(4)          <= wb_boot_stb;
-  -- led(3)          <= wb_boot_ack;
-  -- led(2 downto 0) <= wb_boot_adr(4 downto 2);
+  -- VGA DAC connections
+  AIN(6 downto 1)      <= vga_gout(7 downto 2);
+  USER_DIO(0)          <= vga_vsync;
+  USER_DIO(5 downto 1) <= vga_bout(7 downto 3);
+  GEN_ROUT : for i in 0 to 4 generate
+    USER_DIO(6 + i) <= vga_rout(7 - i);
+  end generate;
+  USER_DIO(11) <= vga_hsync;
+
+  -- TODO: I2S DAC connections
+  -- USER_DIO(12) <= i2s_bck;
+  -- USER_DIO(13) <= i2s_din;
+  -- USER_DIO(14) <= i2s_lck;
 
   U_PLL1 : pll1
   port map
@@ -405,36 +442,44 @@ begin
     );
 
   U_WBMUX_MEM : entity work.wb_Nx1
-    generic map(N => 3, AW => 32, DW => 32)
+    generic map(N => 4, AW => 32, DW => 32)
     port map
     (
       clk   => clk,
       reset => reset,
 
-      s_cyc(0)  => wb_icache_cyc,
-      s_cyc(1)  => wb_d2m_cyc,
-      s_cyc(2)  => wb_boot_cyc,
-      s_stb(0)  => wb_icache_stb,
-      s_stb(1)  => wb_d2m_stb,
-      s_stb(2)  => wb_boot_stb,
-      s_adr(0)  => wb_icache_adr,
-      s_adr(1)  => wb_d2m_adr,
-      s_adr(2)  => wb_boot_adr,
-      s_we(0)   => wb_icache_we,
-      s_we(1)   => wb_d2m_we,
-      s_we(2)   => wb_boot_we,
-      s_sel(0)  => wb_icache_sel,
-      s_sel(1)  => wb_d2m_sel,
-      s_sel(2)  => wb_boot_sel,
-      s_din(0)  => wb_icache_dout,
-      s_din(1)  => wb_d2m_dout,
-      s_din(2)  => wb_boot_dout,
-      s_dout(0) => wb_icache_din,
-      s_dout(1) => wb_d2m_din,
-      s_dout(2) => wb_boot_din,
-      s_ack(0)  => wb_icache_ack,
-      s_ack(1)  => wb_d2m_ack,
-      s_ack(2)  => wb_boot_ack,
+      s_cyc(0)  => wb_vdma_cyc,
+      s_cyc(1)  => wb_icache_cyc,
+      s_cyc(2)  => wb_d2m_cyc,
+      s_cyc(3)  => wb_boot_cyc,
+      s_stb(0)  => wb_vdma_stb,
+      s_stb(1)  => wb_icache_stb,
+      s_stb(2)  => wb_d2m_stb,
+      s_stb(3)  => wb_boot_stb,
+      s_adr(0)  => wb_vdma_adr,
+      s_adr(1)  => wb_icache_adr,
+      s_adr(2)  => wb_d2m_adr,
+      s_adr(3)  => wb_boot_adr,
+      s_we(0)   => wb_vdma_we,
+      s_we(1)   => wb_icache_we,
+      s_we(2)   => wb_d2m_we,
+      s_we(3)   => wb_boot_we,
+      s_sel(0)  => wb_vdma_sel,
+      s_sel(1)  => wb_icache_sel,
+      s_sel(2)  => wb_d2m_sel,
+      s_sel(3)  => wb_boot_sel,
+      s_din(0)  => wb_vdma_dout,
+      s_din(1)  => wb_icache_dout,
+      s_din(2)  => wb_d2m_dout,
+      s_din(3)  => wb_boot_dout,
+      s_dout(0) => wb_vdma_din,
+      s_dout(1) => wb_icache_din,
+      s_dout(2) => wb_d2m_din,
+      s_dout(3) => wb_boot_din,
+      s_ack(0)  => wb_vdma_ack,
+      s_ack(1)  => wb_icache_ack,
+      s_ack(2)  => wb_d2m_ack,
+      s_ack(3)  => wb_boot_ack,
 
       m_cyc  => wb_mem_cyc,
       m_stb  => wb_mem_stb,
@@ -588,13 +633,41 @@ begin
       );
   end generate;
 
+  U_VGA : entity work.vga_320x200
+    port map
+    (
+      clk   => clk,
+      reset => reset,
+
+      s_csr_cyc  => wb_vcsr_cyc,
+      s_csr_stb  => wb_vcsr_stb,
+      s_csr_adr  => wb_vcsr_adr,
+      s_csr_we   => wb_vcsr_we,
+      s_csr_sel  => wb_vcsr_sel,
+      s_csr_din  => wb_vcsr_dout,
+      s_csr_dout => wb_vcsr_din,
+      s_csr_ack  => wb_vcsr_ack,
+
+      m_dma_cyc => wb_vdma_cyc,
+      m_dma_stb => wb_vdma_stb,
+      m_dma_adr => wb_vdma_adr,
+      m_dma_din => wb_vdma_din,
+      m_dma_ack => wb_vdma_ack,
+
+      hsync => vga_hsync,
+      vsync => vga_vsync,
+      rout  => vga_rout,
+      gout  => vga_gout,
+      bout  => vga_bout
+    );
+
   U_WBMUX_PERIPH : entity work.wb_1xN
     generic map(
-      N  => 5,
+      N  => 6,
       AW => 32,
       DW => 32,
-      BASEADDR => (0 => x"80000000", 1 => x"A0000000", 2 => x"A0010000", 3 => x"FFF00000", 4 => x"FFF10000"),
-      HIGHADDR => (0 => x"807FFFFF", 1 => x"A000FFFF", 2 => x"A001FFFF", 3 => x"FFF0FFFF", 4 => x"FFF1FFFF")
+      BASEADDR => (0 => x"80000000", 1 => x"A0000000", 2 => x"A0010000", 3 => x"A0020000", 4 => x"FFF00000", 5 => x"FFF10000"),
+      HIGHADDR => (0 => x"807FFFFF", 1 => x"A000FFFF", 2 => x"A001FFFF", 3 => x"A002FFFF", 4 => x"FFF0FFFF", 5 => x"FFF1FFFF")
     )
     port map
     (
@@ -613,50 +686,58 @@ begin
       m_cyc(0) => wb_flash_cyc,
       m_cyc(1) => wb_gpio0_cyc,
       m_cyc(2) => wb_uart0_cyc,
-      m_cyc(3) => wb_icache_csr_cyc,
-      m_cyc(4) => wb_dcache_csr_cyc,
+      m_cyc(3) => wb_vcsr_cyc,
+      m_cyc(4) => wb_icache_csr_cyc,
+      m_cyc(5) => wb_dcache_csr_cyc,
 
       m_stb(0) => wb_flash_stb,
       m_stb(1) => wb_gpio0_stb,
       m_stb(2) => wb_uart0_stb,
-      m_stb(3) => wb_icache_csr_stb,
-      m_stb(4) => wb_dcache_csr_stb,
+      m_stb(3) => wb_vcsr_stb,
+      m_stb(4) => wb_icache_csr_stb,
+      m_stb(5) => wb_dcache_csr_stb,
 
       m_adr(0) => wb_flash_adr,
       m_adr(1) => wb_gpio0_adr,
       m_adr(2) => wb_uart0_adr,
-      m_adr(3) => wb_icache_csr_adr,
-      m_adr(4) => wb_dcache_csr_adr,
+      m_adr(3) => wb_vcsr_adr,
+      m_adr(4) => wb_icache_csr_adr,
+      m_adr(5) => wb_dcache_csr_adr,
 
       m_we(0) => wb_flash_we,
       m_we(1) => wb_gpio0_we,
       m_we(2) => wb_uart0_we,
-      m_we(3) => wb_icache_csr_we,
-      m_we(4) => wb_dcache_csr_we,
+      m_we(3) => wb_vcsr_we,
+      m_we(4) => wb_icache_csr_we,
+      m_we(5) => wb_dcache_csr_we,
 
       m_sel(0) => wb_flash_sel,
       m_sel(1) => wb_gpio0_sel,
       m_sel(2) => wb_uart0_sel,
-      m_sel(3) => wb_icache_csr_sel,
-      m_sel(4) => wb_dcache_csr_sel,
+      m_sel(3) => wb_vcsr_sel,
+      m_sel(4) => wb_icache_csr_sel,
+      m_sel(5) => wb_dcache_csr_sel,
 
       m_dout(0) => wb_flash_dout,
       m_dout(1) => wb_gpio0_dout,
       m_dout(2) => wb_uart0_dout,
-      m_dout(3) => wb_icache_csr_dout,
-      m_dout(4) => wb_dcache_csr_dout,
+      m_dout(3) => wb_vcsr_dout,
+      m_dout(4) => wb_icache_csr_dout,
+      m_dout(5) => wb_dcache_csr_dout,
 
       m_din(0) => wb_flash_din,
       m_din(1) => wb_gpio0_din,
       m_din(2) => wb_uart0_din,
-      m_din(3) => wb_icache_csr_din,
-      m_din(4) => wb_dcache_csr_din,
+      m_din(3) => wb_vcsr_din,
+      m_din(4) => wb_icache_csr_din,
+      m_din(5) => wb_dcache_csr_din,
 
       m_ack(0) => wb_flash_ack,
       m_ack(1) => wb_gpio0_ack,
       m_ack(2) => wb_uart0_ack,
-      m_ack(3) => wb_icache_csr_ack,
-      m_ack(4) => wb_dcache_csr_ack
+      m_ack(3) => wb_vcsr_ack,
+      m_ack(4) => wb_icache_csr_ack,
+      m_ack(5) => wb_dcache_csr_ack
     );
 
   U_GPIO0 : entity work.wb_gpio

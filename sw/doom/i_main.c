@@ -30,17 +30,12 @@ static const char
 #include "d_main.h"
 
 #include <platform.h>
+#include <shell.h>
 
 volatile struct HAL_Gpio *gspGpio0 = (void *)GPIO0_BASEADDR;
 
 int main()
 {
-  myargc = 3;
-  myargv = (char **)malloc(3 * sizeof(void *));
-  myargv[0] = "riscv_doom";
-  myargv[1] = "-episode";
-  myargv[2] = "1";
-
   gspGpio0->dir = 0;
   gspGpio0->odr = 0x01;
 
@@ -59,12 +54,13 @@ int main()
   HAL_cache_clear_counters(DCACHE_BASEADDR);
   printf("[PLT] D$ configured.\n");
 
-  printf("[PLT] Calling D_DoomMain()...\n");
+  setDebugLevel(1);
 
-  setDebugLevel(0);
-  D_DoomMain();
-
+  SHELL_init();
   while (1)
-    ;
+  {
+    SHELL_check();
+  }
+
   return 0;
 }

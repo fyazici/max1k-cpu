@@ -49,6 +49,11 @@ void HAL_uart_putc(volatile struct HAL_Uart *spUart, char c)
   spUart->txr = c;
 }
 
+int HAL_uart_available(volatile struct HAL_Uart *spUart)
+{
+  return !!(spUart->status.rx_valid);
+}
+
 char HAL_uart_getc(volatile struct HAL_Uart *spUart)
 {
   while (!(spUart->status.rx_valid))
@@ -171,7 +176,7 @@ int _fstat(int file, struct stat *st)
   return 0;
 }
 
-int _getpid(void)
+__attribute__((used)) int _getpid(void)
 {
   int r = 1;
 
@@ -193,7 +198,7 @@ int _isatty(int file)
   return r;
 }
 
-int _kill(int pid, int sig)
+__attribute__((used)) int _kill(int pid, int sig)
 {
   int r = -1;
   errno = EINVAL;

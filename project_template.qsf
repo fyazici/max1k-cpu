@@ -142,6 +142,14 @@ set_location_assignment PIN_N3 -to PIO[4]
 set_location_assignment PIN_N2 -to PIO[5]
 set_location_assignment PIN_K2 -to PIO[6]
 set_location_assignment PIN_K1 -to PIO[7]
+set_location_assignment PIN_E1 -to AIN[0]
+set_location_assignment PIN_C2 -to AIN[1]
+set_location_assignment PIN_C1 -to AIN[2]
+set_location_assignment PIN_D1 -to AIN[3]
+set_location_assignment PIN_E3 -to AIN[4]
+set_location_assignment PIN_F1 -to AIN[5]
+set_location_assignment PIN_E4 -to AIN[6]
+set_location_assignment PIN_B1 -to AIN[7]
 set_location_assignment PIN_B4 -to FT2232H_RX
 set_location_assignment PIN_A4 -to FT2232H_TX
 set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
@@ -152,6 +160,7 @@ set_global_assignment -name EXTERNAL_FLASH_FALLBACK_ADDRESS 00000000
 set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE COMP IMAGE WITH ERAM"
 set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
 set_global_assignment -name ALLOW_REGISTER_RETIMING ON
+set_global_assignment -name VHDL_FILE src/periph/vga.vhd -hdl_version VHDL_2008
 set_global_assignment -name VHDL_FILE src/cpu/muldiv.vhd -hdl_version VHDL_2008
 set_global_assignment -name VHDL_FILE src/periph/wb_flash.vhd -hdl_version VHDL_2008
 set_global_assignment -name VHDL_FILE src/periph/wb_cache.vhd -hdl_version VHDL_2008

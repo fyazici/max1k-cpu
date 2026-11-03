@@ -918,22 +918,23 @@ void M_ChooseSkill(int choice)
 
 void M_Episode(int choice)
 {
-    if ( (gamemode == shareware)
-	 && choice)
-    {
-	M_StartMessage(SWSTRING,NULL,false);
-	M_SetupNextMenu(&ReadDef1);
-	return;
-    }
+    // I am the captain now :)
+    // if ( (gamemode == shareware)
+	//  && choice)
+    // {
+	// M_StartMessage(SWSTRING,NULL,false);
+	// M_SetupNextMenu(&ReadDef1);
+	// return;
+    // }
 
     // Yet another hack...
-    if ( (gamemode == registered)
-	 && (choice > 2))
-    {
-      fprintf( stderr,
-	       "M_Episode: 4th episode requires UltimateDOOM\n");
-      choice = 0;
-    }
+    // if ( (gamemode == registered)
+	//  && (choice > 2))
+    // {
+    //   fprintf( stderr,
+	//        "M_Episode: 4th episode requires UltimateDOOM\n");
+    //   choice = 0;
+    // }
 	 
     epi = choice;
     M_SetupNextMenu(&NewDef);

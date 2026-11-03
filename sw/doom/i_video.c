@@ -56,6 +56,50 @@ void I_StartFrame(void)
 
 void I_GetEvent(void)
 {
+	volatile struct HAL_Uart *spUart0 = UART0_BASEADDR;
+	if (spUart0->status.rx_valid)
+	{
+		char c = spUart0->rxr;
+		int d = 0;
+		event_t ev;
+
+		switch (c)
+		{
+		case 'a':
+		case 'A':
+			d = KEY_LEFTARROW;
+			break;
+		case 'd':
+		case 'D':
+			d = KEY_RIGHTARROW;
+			break;
+		case 's':
+		case 'S':
+			d = KEY_DOWNARROW;
+			break;
+		case 'w':
+		case 'W':
+			d = KEY_UPARROW;
+			break;
+		case '\n':
+			d = KEY_ENTER;
+			break;
+		case 'q':
+		case 'Q':
+			d = KEY_ESCAPE;
+			break;
+		default:
+			d = c;
+			break;
+		}
+
+		ev.type = ev_keydown;
+		ev.data1 = d;
+		D_PostEvent(&ev);
+		ev.type = ev_keyup;
+		ev.data1 = d;
+		// D_PostEvent(&ev);
+	}
 }
 
 //
@@ -63,6 +107,7 @@ void I_GetEvent(void)
 //
 void I_StartTic(void)
 {
+	I_GetEvent();
 }
 
 //
@@ -86,16 +131,17 @@ void I_FinishUpdate(void)
 
 #ifdef XTERM_VIDEO
 	char buf[4096];
+	const char *scr = screens[0];
 
 	printf("\033[H");
-	for (int y = 0; y < 200; y += 2)
+	for (int y = 0; y < 200; y += 4)
 	{
 		memset(buf, 0, sizeof(buf));
 		char *ptr = buf;
 
-		for (int x = 0; x < 320; x += 2)
+		for (int x = 0; x < 320; x += 4)
 		{
-			char c = screens[0][y * 320 + x];
+			char c = scr[y * 320 + x];
 			int r = myPalette[3 * c + 0];
 			int g = myPalette[3 * c + 1];
 			int b = myPalette[3 * c + 2];
@@ -149,14 +195,34 @@ void I_ReadScreen(byte *scr)
 //
 void I_SetPalette(byte *palette)
 {
+#ifdef XTERM_VIDEO
 	memcpy(myPalette, palette, sizeof(myPalette));
+#endif
+
+#ifdef VGA_VIDEO
+	volatile uint32_t *plt = VGA0_PALADDR;
+	for (int i = 0; i < 256; i++)
+	{
+		uint32_t v = ((uint32_t)palette[3 * i + 2] << 16) | ((uint32_t)palette[3 * i + 1] << 8) | ((uint32_t)palette[3 * i]);
+		plt[i] = v;
+	}
+#endif
 }
 
 void I_InitGraphics(void)
 {
-	// TODO: pass this to VGA DMA controller
-	screens[0] = (unsigned char *)malloc(SCREENWIDTH * SCREENHEIGHT);
+	byte *ptr = malloc(320 * 240 + 4);
+	ptr = (byte *)(((intptr_t)ptr + 3) & ~3);
+	screens[0] = ptr;
 
+#ifdef XTERM_VIDEO
 	// set up terminal
 	printf("\033[8;101;160t");
+#endif
+
+#ifdef VGA_VIDEO
+	volatile struct HAL_VGA *spVga0 = VGA0_BASEADDR;
+	spVga0->fb_addr = (uint32_t)ptr;
+	spVga0->control.dma_mask = 1;
+#endif
 }
