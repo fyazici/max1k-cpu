@@ -43,6 +43,8 @@ static const char
 
 #include <platform.h>
 
+volatile struct HAL_VGA *spVga0 = VGA0_BASEADDR;
+
 void I_ShutdownGraphics(void)
 {
 }
@@ -151,6 +153,12 @@ void I_FinishUpdate(void)
 		puts(buf);
 	}
 #else
+
+#ifdef VGA_VIDEO
+	// fast blit? double buffering for flicker?
+	memcpy((void *)spVga0->fb_addr, screens[0], 320 * 200);
+#endif
+
 	static uint64_t last_cyc = 0;
 	static uint64_t last_ins = 0;
 
@@ -214,6 +222,7 @@ void I_InitGraphics(void)
 	byte *ptr = malloc(320 * 240 + 4);
 	ptr = (byte *)(((intptr_t)ptr + 3) & ~3);
 	screens[0] = ptr;
+	memset(ptr, 0, 320 * 240);
 
 #ifdef XTERM_VIDEO
 	// set up terminal
@@ -221,7 +230,10 @@ void I_InitGraphics(void)
 #endif
 
 #ifdef VGA_VIDEO
-	volatile struct HAL_VGA *spVga0 = VGA0_BASEADDR;
+	ptr = malloc(320 * 240 + 4);
+	ptr = (byte *)(((intptr_t)ptr + 3) & ~3);
+	memset(ptr, 0, 320 * 240);
+
 	spVga0->fb_addr = (uint32_t)ptr;
 	spVga0->control.dma_mask = 1;
 #endif
