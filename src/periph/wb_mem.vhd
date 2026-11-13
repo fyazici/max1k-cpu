@@ -21,7 +21,7 @@ entity wb_mem is
     s_sel  : in std_logic_vector(3 downto 0);
     s_stb  : in std_logic;
     s_cyc  : in std_logic;
-    s_ack  : out std_logic
+    s_ack  : out std_logic := '0'
   );
 end entity wb_mem;
 

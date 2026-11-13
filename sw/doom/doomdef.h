@@ -71,7 +71,10 @@ typedef enum
 
 // If rangecheck is undefined,
 // most parameter validation debugging code will not be compiled
-#define RANGECHECK
+// #define RANGECHECK
+
+// NOTE: according to the trace profile, R_DrawSpan takes 35% of execution time
+// disabling it improves fps about 5%
 
 // Do or do not use external soundserver.
 // The sndserver binary to be run separately

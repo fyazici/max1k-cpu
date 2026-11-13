@@ -48,8 +48,8 @@ architecture rtl of top is
 
   signal clk       : std_logic;
   signal locked    : std_logic;
-  signal reset     : std_logic := '1';
-  signal reset_ctr : natural   := 1000;
+  signal reset     : std_logic               := '1';
+  signal reset_ctr : natural range 0 to 1000 := 1000;
 
   -- boot controller intf
   signal cpu_reset    : std_logic;
@@ -234,6 +234,11 @@ architecture rtl of top is
   signal vga_gout  : std_logic_vector(7 downto 0);
   signal vga_bout  : std_logic_vector(7 downto 0);
 
+  -- uart muxing
+  signal uart_rx  : std_logic;
+  signal uart_tx  : std_logic;
+  signal trace_tx : std_logic := '1';
+
 begin
 
   GEN_GPIO0 : for I in 0 to 7 generate
@@ -307,6 +312,7 @@ begin
     );
 
   U_WBRS_DBUS : entity work.wb_regslice
+    generic map(G_MODE => "LIGHT")
     port map
     (
       clk   => clk,
@@ -332,7 +338,7 @@ begin
     );
 
   U_ICACHE : entity work.wb_cache
-    generic map(G_NUM_WORDS => 1024, G_RAMSTYLE => "m9k")
+    generic map(G_NUM_WORDS => 256, G_RAMSTYLE => "m9k")
     port map
     (
       clk   => clk,
@@ -367,7 +373,7 @@ begin
     );
 
   U_DCACHE : entity work.wb_cache
-    generic map(G_NUM_WORDS => 1024, G_RAMSTYLE => "m9k")
+    generic map(G_NUM_WORDS => 256, G_RAMSTYLE => "m9k")
     port map
     (
       clk   => clk,
@@ -492,6 +498,7 @@ begin
     );
 
   U_WBRS_MEM : entity work.wb_regslice
+    generic map(G_MODE => "LIGHT")
     port map
     (
       clk   => clk,
@@ -616,7 +623,7 @@ begin
     U_MEM : entity work.wb_mem
       generic map
       (
-        G_AW        => 21,
+        G_AW        => 15,
         G_INIT_FILE => "D:\\Files\\max1k\\max1k-cpu\\tb\\sw\\main.mif"
       )
       port map
@@ -776,8 +783,20 @@ begin
       s_dout => wb_uart0_din,
       s_ack  => wb_uart0_ack,
 
-      uart_rx => FT2232H_TX,
-      uart_tx => FT2232H_RX
+      uart_rx => uart_rx,
+      uart_tx => uart_tx
     );
 
+  U_UART_TRACE : entity work.uart_trace
+    port map
+    (
+      clk      => clk,
+      reset    => reset,
+      pc       => wb_ibus_adr,
+      trace_tx => trace_tx
+    );
+
+  uart_rx    <= FT2232H_TX;
+  FT2232H_RX <= uart_tx when (USER_BTN = '1') else
+    trace_tx;
 end architecture;

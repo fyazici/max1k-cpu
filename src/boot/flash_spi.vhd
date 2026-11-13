@@ -35,7 +35,7 @@ architecture rtl of flash_spi is
   signal sr : std_logic_vector(7 downto 0);
 
   signal state  : t_state := S_idle;
-  signal bitctr : natural;
+  signal bitctr : natural range 0 to 8;
 
 begin
 
@@ -68,9 +68,9 @@ begin
 
           when S_high =>
             FLASH_DI <= sr(7);
-            bitctr   <= bitctr - 1;
             if bitctr > 0 then
-              state <= S_low;
+              bitctr <= bitctr - 1;
+              state  <= S_low;
             else
               dout  <= sr;
               state <= S_ack;

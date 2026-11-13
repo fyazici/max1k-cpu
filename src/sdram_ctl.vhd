@@ -58,8 +58,8 @@ architecture rtl of sdram_ctl is
 
   signal SDRAM_CMD : std_logic_vector(2 downto 0) := CMD_NOP;
 
-  signal ctr_tmr : natural := 0;
-  signal ctr_aux : natural := 0;
+  signal ctr_tmr : natural range 0 to 15 := 0;
+  signal ctr_aux : natural range 0 to 15 := 0;
 
   constant t_RP  : natural := 3; -- >15 ns
   constant t_RSC : natural := 1;
@@ -69,7 +69,7 @@ architecture rtl of sdram_ctl is
   constant t_CAS : natural := 2; -- mode reg
   constant t_REF : natural := 64000000/4096/13; -- 64ms/4096/??ns
 
-  signal ctr_ref : natural := t_REF;
+  signal ctr_ref : natural range 0 to t_REF := t_REF;
 
   signal adr_int : std_logic_vector(21 downto 0);
 

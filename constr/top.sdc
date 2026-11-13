@@ -36,17 +36,14 @@ set_input_delay -clock FLASH_CLK -min 2.000 [get_ports {FLASH_DO}]
 
 # SDRAM
 set SDRAM_CLK {U_PLL1|altpll_component|auto_generated|pll1|clk[0]}
-
 set_output_delay -clock $SDRAM_CLK -max  1.500 [get_ports {SDRAM_A* SDRAM_BA* SDRAM_CAS SDRAM_RAS SDRAM_WE SDRAM_DQM* SDRAM_DQ*}]
 set_output_delay -clock $SDRAM_CLK -min -1.000 [get_ports {SDRAM_A* SDRAM_BA* SDRAM_CAS SDRAM_RAS SDRAM_WE SDRAM_DQM* SDRAM_DQ*}]
-
 set_input_delay -clock $SDRAM_CLK -max 6.000 [get_ports {SDRAM_DQ*}]
 set_input_delay -clock $SDRAM_CLK -min 3.000 [get_ports {SDRAM_DQ*}]
 
 # VGA
-set vga_clk {U_PLL1|altpll_component|auto_generated|pll1|clk[0]}
-
+# set vga_clk {U_PLL1|altpll_component|auto_generated|pll1|clk[0]}
 # set_output_delay -clock $vga_clk -max 9.000 [get_ports {AIN* USER_DIO*}]
 # set_output_delay -clock $vga_clk -min -9.000 [get_ports {AIN* USER_DIO*}]
-set_max_skew -to [get_ports {AIN* USER_DIO*}] 5.000
+# set_max_skew -to [get_ports {AIN* USER_DIO*}] 5.000
 

@@ -156,7 +156,8 @@ void I_FinishUpdate(void)
 
 #ifdef VGA_VIDEO
 	// fast blit? double buffering for flicker?
-	memcpy((void *)spVga0->fb_addr, screens[0], 320 * 200);
+	// 320*20 => vertical centering
+	memcpy((void *)spVga0->fb_addr + 320 * 20, screens[0], 320 * 200);
 #endif
 
 	static uint64_t last_cyc = 0;
@@ -175,6 +176,8 @@ void I_FinishUpdate(void)
 		uint32_t miss_ctr_i = HAL_cache_get_miss_ctr(ICACHE_BASEADDR);
 		uint32_t hit_ctr_d = HAL_cache_get_hit_ctr(DCACHE_BASEADDR);
 		uint32_t miss_ctr_d = HAL_cache_get_miss_ctr(DCACHE_BASEADDR);
+		HAL_cache_clear_counters(ICACHE_BASEADDR);
+		HAL_cache_clear_counters(DCACHE_BASEADDR);
 
 		printf("[PLT] FPS=%.3f\n", (float)frame_ctr / ((float)c_diff / PERIPH_CLK_HZ));
 
@@ -219,10 +222,10 @@ void I_SetPalette(byte *palette)
 
 void I_InitGraphics(void)
 {
-	byte *ptr = malloc(320 * 240 + 4);
+	byte *ptr = malloc(SCREENWIDTH * SCREENHEIGHT + 4);
 	ptr = (byte *)(((intptr_t)ptr + 3) & ~3);
 	screens[0] = ptr;
-	memset(ptr, 0, 320 * 240);
+	memset(ptr, 0, SCREENWIDTH * SCREENHEIGHT);
 
 #ifdef XTERM_VIDEO
 	// set up terminal

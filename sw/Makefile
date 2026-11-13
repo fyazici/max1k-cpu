@@ -12,7 +12,7 @@ CFLAGS  += -std=c99
 CFLAGS  += -march=rv32im_zicsr -mabi=ilp32
 CFLAGS  += -fno-common -ffunction-sections -fdata-sections 
 CFLAGS  += -I./platform -I./doom -I./shell
-CFLAGS  += -O3 -flto
+CFLAGS  += -O3 -funroll-loops -flto
 CFLAGS  += -DNORMALUNIX -DVGA_VIDEO #-DXTERM_VIDEO
 
 LDFLAGS += --static -nostartfiles -flto=auto
@@ -43,7 +43,7 @@ OBJS      += $(patsubst %.c, $(OBJDIR)/%.o, $(SRCS))
 .PHONY: all clean
 
 all: size
-	$(OBJDUMP) -ds $(TARGET).elf >$(TARGET)_dump.S
+	$(OBJDUMP) -d -j .text $(TARGET).elf >$(TARGET)_dump.S
 
 size: $(TARGET).size
 elf: $(TARGET).elf
