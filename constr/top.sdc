@@ -46,4 +46,4 @@ set_input_delay -clock $SDRAM_CLK -min 3.000 [get_ports {SDRAM_DQ*}]
 # set_output_delay -clock $vga_clk -max 9.000 [get_ports {AIN* USER_DIO*}]
 # set_output_delay -clock $vga_clk -min -9.000 [get_ports {AIN* USER_DIO*}]
 # set_max_skew -to [get_ports {AIN* USER_DIO*}] 5.000
-
+set_false_path -to [get_ports {AIN* USER_DIO*}]

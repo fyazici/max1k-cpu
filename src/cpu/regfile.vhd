@@ -15,6 +15,8 @@ entity regfile is
     rd_din : in std_logic_vector(31 downto 0);
     rd_we  : in std_logic;
 
+    read_en : in std_logic;
+
     rs1_sel  : in std_logic_vector(4 downto 0);
     rs1_dout : out std_logic_vector(31 downto 0);
 
@@ -45,12 +47,15 @@ begin
 
             -- x0 is always 0
             regs(0) <= (others => '0');
+
+            if read_en = '1' then
+              rs1_dout <= regs(to_integer(unsigned(rs1_sel)));
+              rs2_dout <= regs(to_integer(unsigned(rs2_sel)));
+            end if;
           end if;
         end if;
       end process;
 
-      rs1_dout <= regs(to_integer(unsigned(rs1_sel)));
-      rs2_dout <= regs(to_integer(unsigned(rs2_sel)));
     end block;
   end generate;
 
@@ -61,8 +66,8 @@ begin
       signal mem1 : t_regs := (others => (others => '0'));
 
       attribute ramstyle         : string;
-      attribute ramstyle of mem0 : signal is "no_rw_check";
-      attribute ramstyle of mem1 : signal is "no_rw_check";
+      attribute ramstyle of mem0 : signal is "m9k, no_rw_check";
+      attribute ramstyle of mem1 : signal is "m9k, no_rw_check";
 
       signal rd_we_int : std_logic;
     begin
@@ -78,11 +83,13 @@ begin
             mem0(to_integer(unsigned(rd_sel))) <= rd_din;
             mem1(to_integer(unsigned(rd_sel))) <= rd_din;
           end if;
+
+          if read_en = '1' then
+            rs1_dout <= mem0(to_integer(unsigned(rs1_sel)));
+            rs2_dout <= mem1(to_integer(unsigned(rs2_sel)));
+          end if;
         end if;
       end process;
-
-      rs1_dout <= mem0(to_integer(unsigned(rs1_sel)));
-      rs2_dout <= mem1(to_integer(unsigned(rs2_sel)));
 
     end block;
   end generate;

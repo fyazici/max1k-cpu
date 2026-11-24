@@ -209,11 +209,11 @@ architecture rtl of muldiv is
 
   signal op_i : std_logic_vector(2 downto 0);
 
-  signal op_a  : std_logic_vector(32 downto 0) := (others => '0');
-  signal op_b  : std_logic_vector(32 downto 0) := (others => '0');
-  signal mul_z : std_logic_vector(65 downto 0) := (others => '0');
-  signal div_q : std_logic_vector(32 downto 0) := (others => '0');
-  signal div_r : std_logic_vector(32 downto 0) := (others => '0');
+  signal op_a  : std_logic_vector(32 downto 0);
+  signal op_b  : std_logic_vector(32 downto 0);
+  signal mul_z : std_logic_vector(65 downto 0);
+  signal div_q : std_logic_vector(32 downto 0);
+  signal div_r : std_logic_vector(32 downto 0);
 
   signal dbz : std_logic;
   signal ovf : std_logic;
@@ -222,22 +222,28 @@ begin
 
   stall <= valid and not(done);
 
-  dbz <= '1' when (y = x"00000000") else
-    '0';
-  ovf <= '1' when (x = x"80000000" and y = x"FFFFFFFF") else
-    '0';
-
   PROC_SEQ : process (clk)
   begin
     if rising_edge(clk) then
       if reset = '1' then
         divrem_start <= '0';
         done         <= '0';
-        op_i         <= (others => '0');
         state        <= S_idle;
       else
         divrem_start <= '0';
         done         <= '0';
+
+        if y = x"00000000" then
+          dbz <= '1';
+        else
+          dbz <= '0';
+        end if;
+
+        if x = x"80000000" and y = x"FFFFFFFF" then
+          ovf <= '1';
+        else
+          ovf <= '0';
+        end if;
 
         -- input conditioning
         case (op_i) is
@@ -273,7 +279,6 @@ begin
         case (state) is
           when S_idle =>
             if valid = '1' and done = '0' then
-              -- x and y come 1 cycle later
               op_i  <= op;
               state <= S_reg;
             end if;

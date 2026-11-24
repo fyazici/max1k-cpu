@@ -5,7 +5,8 @@ use ieee.math_real.all;
 
 entity top is
   generic (
-    G_SIM_MODE : boolean := FALSE
+    G_SIM_MODE  : boolean := FALSE;
+    G_INIT_FILE : string  := ""
   );
   port (
     CLK12M     : in std_logic;
@@ -90,15 +91,6 @@ architecture rtl of top is
   signal wb_dbus_stb  : std_logic;
   signal wb_dbus_cyc  : std_logic;
   signal wb_dbus_ack  : std_logic;
-
-  signal wb_dbus_adr_r  : std_logic_vector(31 downto 0);
-  signal wb_dbus_din_r  : std_logic_vector(31 downto 0);
-  signal wb_dbus_dout_r : std_logic_vector(31 downto 0);
-  signal wb_dbus_we_r   : std_logic;
-  signal wb_dbus_sel_r  : std_logic_vector(3 downto 0);
-  signal wb_dbus_stb_r  : std_logic;
-  signal wb_dbus_cyc_r  : std_logic;
-  signal wb_dbus_ack_r  : std_logic;
 
   signal wb_dcache_adr  : std_logic_vector(31 downto 0);
   signal wb_dcache_din  : std_logic_vector(31 downto 0);
@@ -287,58 +279,32 @@ begin
   end process;
 
   U_CPU : entity work.cpu
-    generic map(G_RESET_VEC => x"00000000")
+    generic map(G_RESET_VEC => x"00000000", G_PIPELINED => TRUE)
     port map
     (
       clk   => clk,
       reset => cpu_reset,
 
       -- instruction memory intf
-      i_adr => wb_ibus_adr,
-      i_din => wb_ibus_din,
-      i_stb => wb_ibus_stb,
-      i_cyc => wb_ibus_cyc,
-      i_ack => wb_ibus_ack,
+      ibus_adr => wb_ibus_adr,
+      ibus_din => wb_ibus_din,
+      ibus_stb => wb_ibus_stb,
+      ibus_cyc => wb_ibus_cyc,
+      ibus_ack => wb_ibus_ack,
 
       -- data memory intf
-      d_adr  => wb_dbus_adr,
-      d_din  => wb_dbus_din,
-      d_dout => wb_dbus_dout,
-      d_we   => wb_dbus_we,
-      d_sel  => wb_dbus_sel,
-      d_stb  => wb_dbus_stb,
-      d_cyc  => wb_dbus_cyc,
-      d_ack  => wb_dbus_ack
-    );
-
-  U_WBRS_DBUS : entity work.wb_regslice
-    generic map(G_MODE => "LIGHT")
-    port map
-    (
-      clk   => clk,
-      reset => reset,
-
-      s_cyc  => wb_dbus_cyc,
-      s_stb  => wb_dbus_stb,
-      s_adr  => wb_dbus_adr,
-      s_we   => wb_dbus_we,
-      s_sel  => wb_dbus_sel,
-      s_din  => wb_dbus_dout,
-      s_dout => wb_dbus_din,
-      s_ack  => wb_dbus_ack,
-
-      m_cyc  => wb_dbus_cyc_r,
-      m_stb  => wb_dbus_stb_r,
-      m_adr  => wb_dbus_adr_r,
-      m_we   => wb_dbus_we_r,
-      m_sel  => wb_dbus_sel_r,
-      m_dout => wb_dbus_dout_r,
-      m_din  => wb_dbus_din_r,
-      m_ack  => wb_dbus_ack_r
+      dbus_adr  => wb_dbus_adr,
+      dbus_din  => wb_dbus_din,
+      dbus_dout => wb_dbus_dout,
+      dbus_we   => wb_dbus_we,
+      dbus_sel  => wb_dbus_sel,
+      dbus_stb  => wb_dbus_stb,
+      dbus_cyc  => wb_dbus_cyc,
+      dbus_ack  => wb_dbus_ack
     );
 
   U_ICACHE : entity work.wb_cache
-    generic map(G_NUM_WORDS => 256, G_RAMSTYLE => "m9k")
+    generic map(G_NUM_WORDS => 4096, G_RAMSTYLE => "m9k")
     port map
     (
       clk   => clk,
@@ -373,7 +339,7 @@ begin
     );
 
   U_DCACHE : entity work.wb_cache
-    generic map(G_NUM_WORDS => 256, G_RAMSTYLE => "m9k")
+    generic map(G_NUM_WORDS => 1024, G_RAMSTYLE => "m9k")
     port map
     (
       clk   => clk,
@@ -388,14 +354,14 @@ begin
       s_csr_dout => wb_dcache_csr_din,
       s_csr_ack  => wb_dcache_csr_ack,
 
-      s_cyc  => wb_dbus_cyc_r,
-      s_stb  => wb_dbus_stb_r,
-      s_adr  => wb_dbus_adr_r,
-      s_we   => wb_dbus_we_r,
-      s_sel  => wb_dbus_sel_r,
-      s_din  => wb_dbus_dout_r,
-      s_dout => wb_dbus_din_r,
-      s_ack  => wb_dbus_ack_r,
+      s_cyc  => wb_dbus_cyc,
+      s_stb  => wb_dbus_stb,
+      s_adr  => wb_dbus_adr,
+      s_we   => wb_dbus_we,
+      s_sel  => wb_dbus_sel,
+      s_din  => wb_dbus_dout,
+      s_dout => wb_dbus_din,
+      s_ack  => wb_dbus_ack,
 
       m_cyc  => wb_dcache_cyc,
       m_stb  => wb_dcache_stb,
@@ -498,7 +464,7 @@ begin
     );
 
   U_WBRS_MEM : entity work.wb_regslice
-    generic map(G_MODE => "LIGHT")
+    generic map(G_MODE => "NONE")
     port map
     (
       clk   => clk,
@@ -623,8 +589,8 @@ begin
     U_MEM : entity work.wb_mem
       generic map
       (
-        G_AW        => 15,
-        G_INIT_FILE => "D:\\Files\\max1k\\max1k-cpu\\tb\\sw\\main.mif"
+        G_AW        => 18,
+        G_INIT_FILE => G_INIT_FILE
       )
       port map
       (
@@ -640,7 +606,7 @@ begin
       );
   end generate;
 
-  U_VGA : entity work.vga_320x200
+  U_VGA : entity work.vga_320x240
     port map
     (
       clk   => clk,

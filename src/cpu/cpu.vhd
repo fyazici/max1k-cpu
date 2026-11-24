@@ -5,7 +5,7 @@ use ieee.math_real.all;
 
 use work.cpu_pkg.all;
 
-entity cpu is
+entity cpu_pipelined is
   generic (
     G_RESET_VEC : std_logic_vector(31 downto 0) := (others => '0')
   );
@@ -14,25 +14,180 @@ entity cpu is
     reset : in std_logic;
 
     -- instruction memory intf
-    i_adr : out std_logic_vector(31 downto 0);
-    i_din : in std_logic_vector(31 downto 0);
-    i_stb : out std_logic;
-    i_cyc : out std_logic;
-    i_ack : in std_logic;
+    ibus_adr : out std_logic_vector(31 downto 0);
+    ibus_din : in std_logic_vector(31 downto 0);
+    ibus_stb : out std_logic;
+    ibus_cyc : out std_logic;
+    ibus_ack : in std_logic;
 
     -- data memory intf
-    d_adr  : out std_logic_vector(31 downto 0);
-    d_din  : in std_logic_vector(31 downto 0);
-    d_dout : out std_logic_vector(31 downto 0);
-    d_we   : out std_logic;
-    d_sel  : out std_logic_vector(3 downto 0);
-    d_stb  : out std_logic;
-    d_cyc  : out std_logic;
-    d_ack  : in std_logic
+    dbus_adr  : out std_logic_vector(31 downto 0);
+    dbus_din  : in std_logic_vector(31 downto 0);
+    dbus_dout : out std_logic_vector(31 downto 0);
+    dbus_we   : out std_logic;
+    dbus_sel  : out std_logic_vector(3 downto 0);
+    dbus_stb  : out std_logic;
+    dbus_cyc  : out std_logic;
+    dbus_ack  : in std_logic
   );
-end entity cpu;
+end entity cpu_pipelined;
 
-architecture rtl of cpu is
+architecture rtl of cpu_pipelined is
+
+  signal f2d_vld, f2d_rdy : std_logic;
+  signal d2e_vld, d2e_rdy : std_logic;
+  signal e2m_vld, e2m_rdy : std_logic;
+  signal m2w_vld, m2w_rdy : std_logic;
+  signal w2d_vld, w2d_rdy : std_logic;
+  signal e2f_vld, e2f_rdy : std_logic;
+
+  signal f2d : t_f2d;
+  signal d2e : t_d2e;
+  signal e2m : t_e2m;
+  signal m2w : t_m2w;
+  signal w2d : t_w2d;
+  signal e2f : t_e2f;
+
+begin
+
+  U_FETCH : entity work.s_fetch
+    port map
+    (
+      clk   => clk,
+      reset => reset,
+
+      -- instruction memory intf
+      ibus_adr => ibus_adr,
+      ibus_din => ibus_din,
+      ibus_stb => ibus_stb,
+      ibus_cyc => ibus_cyc,
+      ibus_ack => ibus_ack,
+
+      e2f_vld => e2f_vld,
+      e2f_rdy => e2f_rdy,
+      e2f     => e2f,
+
+      f2d_vld => f2d_vld,
+      f2d_rdy => f2d_rdy,
+      f2d     => f2d
+    );
+
+  U_DECODE : entity work.s_decode
+    port map
+    (
+      clk   => clk,
+      reset => reset,
+
+      f2d_vld => f2d_vld,
+      f2d_rdy => f2d_rdy,
+      f2d     => f2d,
+
+      w2d_vld => w2d_vld,
+      w2d_rdy => w2d_rdy,
+      w2d     => w2d,
+
+      d2e_vld => d2e_vld,
+      d2e_rdy => d2e_rdy,
+      d2e     => d2e
+    );
+
+  U_EXECUTE : entity work.s_execute
+    port map
+    (
+      clk   => clk,
+      reset => reset,
+
+      d2e_vld => d2e_vld,
+      d2e_rdy => d2e_rdy,
+      d2e     => d2e,
+
+      e2f_vld => e2f_vld,
+      e2f_rdy => e2f_rdy,
+      e2f     => e2f,
+
+      e2m_vld => e2m_vld,
+      e2m_rdy => e2m_rdy,
+      e2m     => e2m
+    );
+
+  U_MEMORY : entity work.s_memory
+    port map
+    (
+      clk   => clk,
+      reset => reset,
+
+      dbus_adr  => dbus_adr,
+      dbus_din  => dbus_din,
+      dbus_dout => dbus_dout,
+      dbus_we   => dbus_we,
+      dbus_sel  => dbus_sel,
+      dbus_stb  => dbus_stb,
+      dbus_cyc  => dbus_cyc,
+      dbus_ack  => dbus_ack,
+
+      e2m_vld => e2m_vld,
+      e2m_rdy => e2m_rdy,
+      e2m     => e2m,
+
+      m2w_vld => m2w_vld,
+      m2w_rdy => m2w_rdy,
+      m2w     => m2w
+    );
+
+  U_WRITEBACK : entity work.s_writeback
+    port map
+    (
+      clk   => clk,
+      reset => reset,
+
+      m2w_vld => m2w_vld,
+      m2w_rdy => m2w_rdy,
+      m2w     => m2w,
+
+      w2d_vld => w2d_vld,
+      w2d_rdy => w2d_rdy,
+      w2d     => w2d
+    );
+
+end architecture;
+
+--
+
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+use ieee.math_real.all;
+
+use work.cpu_pkg.all;
+
+entity cpu_multicycle is
+  generic (
+    G_RESET_VEC : std_logic_vector(31 downto 0) := (others => '0')
+  );
+  port (
+    clk   : in std_logic;
+    reset : in std_logic;
+
+    -- instruction memory intf
+    ibus_adr : out std_logic_vector(31 downto 0);
+    ibus_din : in std_logic_vector(31 downto 0);
+    ibus_stb : out std_logic;
+    ibus_cyc : out std_logic;
+    ibus_ack : in std_logic;
+
+    -- data memory intf
+    dbus_adr  : out std_logic_vector(31 downto 0);
+    dbus_din  : in std_logic_vector(31 downto 0);
+    dbus_dout : out std_logic_vector(31 downto 0);
+    dbus_we   : out std_logic;
+    dbus_sel  : out std_logic_vector(3 downto 0);
+    dbus_stb  : out std_logic;
+    dbus_cyc  : out std_logic;
+    dbus_ack  : in std_logic
+  );
+end entity cpu_multicycle;
+
+architecture rtl of cpu_multicycle is
 
   signal pc        : std_logic_vector(31 downto 0) := (others => 'X');
   signal pc_plus_4 : std_logic_vector(31 downto 0);
@@ -45,10 +200,8 @@ architecture rtl of cpu is
   signal rd_din     : std_logic_vector(31 downto 0);
   signal rd_we      : std_logic;
   signal rs1_sel    : std_logic_vector(4 downto 0);
-  signal rs1_dout   : std_logic_vector(31 downto 0);
   signal rs1_dout_r : std_logic_vector(31 downto 0);
   signal rs2_sel    : std_logic_vector(4 downto 0);
-  signal rs2_dout   : std_logic_vector(31 downto 0);
   signal rs2_dout_r : std_logic_vector(31 downto 0);
 
   signal alu_op    : std_logic_vector(3 downto 0);
@@ -60,12 +213,12 @@ architecture rtl of cpu is
   signal alu_shamt : std_logic_vector(4 downto 0);
   signal alu_z     : std_logic_vector(31 downto 0);
   signal alu_z_r   : std_logic_vector(31 downto 0);
-  signal alu_adr   : std_logic_vector(31 downto 0);
 
   signal rd_src : std_logic_vector(2 downto 0);
 
   signal lsu_ldout   : std_logic_vector(31 downto 0);
   signal lsu_size    : std_logic_vector(1 downto 0);
+  signal lsu_we      : std_logic;
   signal lsu_signext : std_logic;
   signal ldout_latch : std_logic_vector(31 downto 0);
 
@@ -80,21 +233,20 @@ architecture rtl of cpu is
   signal b_cond_r : std_logic;
 
   type t_state is (
-    S_fetch_decode,
+    S_fetch,
+    S_decode,
     S_execute,
     S_memory,
     S_writeback
   );
-  signal state : t_state := S_fetch_decode;
+  signal state : t_state := S_fetch;
 
   signal is_execute : std_logic;
+  signal is_memory  : std_logic;
 
-  signal stall   : std_logic;
-  signal i_stall : std_logic;
-  signal d_stall : std_logic;
-
-  signal alu_active : std_logic;
-  signal alu_stall  : std_logic;
+  signal stall     : std_logic;
+  signal i_stall   : std_logic;
+  signal lsu_stall : std_logic;
 
   signal muldiv_active : std_logic;
   signal muldiv_op     : std_logic_vector(2 downto 0);
@@ -130,10 +282,13 @@ begin
     port map
     (
       instr         => instr,
-      pc_src        => pc_src,
+      pc_src        => pc_src(0),
       b_ovr         => b_ovr,
+      rd_used       => open,
       rd_sel        => rd_sel,
+      rs1_used      => open,
       rs1_sel       => rs1_sel,
+      rs2_used      => open,
       rs2_sel       => rs2_sel,
       imm_sel       => imm_sel,
       alu_op        => alu_op,
@@ -144,9 +299,9 @@ begin
       lsu_size      => lsu_size,
       lsu_signext   => lsu_signext,
       mem_mask      => mem_mask,
-      mem_we        => d_we,
+      mem_we        => lsu_we,
       wb_mask       => wb_mask,
-      alu_active    => alu_active,
+      alu_active    => open,
       muldiv_active => muldiv_active,
       muldiv_op     => muldiv_op,
       csr_src       => csr_src
@@ -198,35 +353,15 @@ begin
       clk   => clk,
       reset => reset,
 
-      rd_sel   => rd_sel,
-      rd_din   => rd_din,
-      rd_we    => rd_we and wb_mask,
+      rd_sel => rd_sel,
+      rd_din => rd_din,
+      rd_we  => rd_we and wb_mask,
+
+      read_en  => '1',
       rs1_sel  => rs1_sel,
-      rs1_dout => rs1_dout,
+      rs1_dout => rs1_dout_r,
       rs2_sel  => rs2_sel,
-      rs2_dout => rs2_dout
-    );
-
-  U_RS1_DOUT_REG : entity work.regce
-    generic map(G_DW => 32)
-    port map
-    (
-      clk  => clk,
-      ce   => '1',
-      sclr => '0',
-      d    => rs1_dout,
-      q    => rs1_dout_r
-    );
-
-  U_RS2_DOUT_REG : entity work.regce
-    generic map(G_DW => 32)
-    port map
-    (
-      clk  => clk,
-      ce   => '1',
-      sclr => '0',
-      d    => rs2_dout,
-      q    => rs2_dout_r
+      rs2_dout => rs2_dout_r
     );
 
   U_BCOND : entity work.bcond
@@ -282,9 +417,6 @@ begin
   U_ALU : entity work.alu
     port map
     (
-      clk   => clk,
-      valid => is_execute and alu_active,
-      stall => alu_stall,
       op    => alu_op,
       shamt => alu_shamt,
       x     => alu_x,
@@ -317,20 +449,30 @@ begin
       z  => muldiv_dout
     );
 
-  alu_adr <= std_logic_vector(signed(rs1_dout_r) + signed(imm_dout_r));
-
   U_LSU : entity work.lsu
     port map
     (
-      offset  => alu_adr(1 downto 0),
+      clk   => clk,
+      reset => reset,
+
+      valid   => mem_mask and is_memory,
+      stall   => lsu_stall,
+      addr    => alu_z_r,
       size    => lsu_size,
+      we      => lsu_we,
       signext => lsu_signext,
 
-      ldin  => d_din,
       ldout => lsu_ldout,
       sdin  => rs2_dout_r,
-      sdout => d_dout,
-      sstrb => d_sel
+
+      dbus_adr  => dbus_adr,
+      dbus_din  => dbus_din,
+      dbus_dout => dbus_dout,
+      dbus_we   => dbus_we,
+      dbus_sel  => dbus_sel,
+      dbus_stb  => dbus_stb,
+      dbus_cyc  => dbus_cyc,
+      dbus_ack  => dbus_ack
     );
 
   U_MCYCLE_CTR : entity work.counter64
@@ -368,15 +510,10 @@ begin
       q   => csr_dout
     );
 
-  i_cyc <= not(reset) when (state = S_fetch_decode) else
+  ibus_cyc <= not(reset) when (state = S_fetch) else
     '0';
-  i_stb <= i_cyc;
-  i_adr <= pc;
-
-  d_cyc <= (not(reset) and mem_mask) when (state = S_memory) else
-    '0';
-  d_stb <= d_cyc;
-  d_adr <= alu_adr(31 downto 2) & "00";
+  ibus_stb <= ibus_cyc;
+  ibus_adr <= pc;
 
   -- DOCs:
   -- https://docs.riscv.org/reference/isa/unpriv/rv32.html
@@ -387,12 +524,15 @@ begin
     if rising_edge(clk) then
       if reset = '1' then
         pc    <= G_RESET_VEC;
-        state <= S_fetch_decode;
+        state <= S_fetch;
       else
         if not(stall) then
           case (state) is
-            when S_fetch_decode =>
-              instr <= i_din;
+            when S_fetch =>
+              instr <= ibus_din;
+              state <= S_decode;
+
+            when S_decode =>
               state <= S_execute;
 
             when S_execute =>
@@ -404,7 +544,7 @@ begin
 
             when S_writeback =>
               pc    <= pc_din;
-              state <= S_fetch_decode;
+              state <= S_fetch;
           end case;
         end if;
       end if;
@@ -414,8 +554,99 @@ begin
   is_execute <= '1' when (state = S_execute) else
     '0';
 
-  stall   <= i_stall or d_stall or alu_stall or muldiv_stall;
-  i_stall <= i_cyc and not(i_ack);
-  d_stall <= d_cyc and not(d_ack);
+  is_memory <= '1' when (state = S_memory) else
+    '0';
+
+  stall   <= i_stall or muldiv_stall or lsu_stall;
+  i_stall <= ibus_cyc and not(ibus_ack);
+
+end architecture;
+
+-- 
+
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+use ieee.math_real.all;
+
+use work.cpu_pkg.all;
+
+entity cpu is
+  generic (
+    G_RESET_VEC : std_logic_vector(31 downto 0) := (others => '0');
+    G_PIPELINED : boolean                       := FALSE
+  );
+  port (
+    clk   : in std_logic;
+    reset : in std_logic;
+
+    -- instruction memory intf
+    ibus_adr : out std_logic_vector(31 downto 0);
+    ibus_din : in std_logic_vector(31 downto 0);
+    ibus_stb : out std_logic;
+    ibus_cyc : out std_logic;
+    ibus_ack : in std_logic;
+
+    -- data memory intf
+    dbus_adr  : out std_logic_vector(31 downto 0);
+    dbus_din  : in std_logic_vector(31 downto 0);
+    dbus_dout : out std_logic_vector(31 downto 0);
+    dbus_we   : out std_logic;
+    dbus_sel  : out std_logic_vector(3 downto 0);
+    dbus_stb  : out std_logic;
+    dbus_cyc  : out std_logic;
+    dbus_ack  : in std_logic
+  );
+end cpu;
+
+architecture rtl of cpu is
+
+begin
+
+  GEN_MULTICYCLE : if G_PIPELINED = FALSE generate
+    U0 : entity work.cpu_multicycle
+      generic map(G_RESET_VEC => G_RESET_VEC)
+      port map
+      (
+        clk       => clk,
+        reset     => reset,
+        ibus_adr  => ibus_adr,
+        ibus_din  => ibus_din,
+        ibus_stb  => ibus_stb,
+        ibus_cyc  => ibus_cyc,
+        ibus_ack  => ibus_ack,
+        dbus_adr  => dbus_adr,
+        dbus_din  => dbus_din,
+        dbus_dout => dbus_dout,
+        dbus_we   => dbus_we,
+        dbus_sel  => dbus_sel,
+        dbus_stb  => dbus_stb,
+        dbus_cyc  => dbus_cyc,
+        dbus_ack  => dbus_ack
+      );
+  end generate;
+
+  GEN_PIPELINED : if G_PIPELINED = TRUE generate
+    U0 : entity work.cpu_pipelined
+      generic map(G_RESET_VEC => G_RESET_VEC)
+      port map
+      (
+        clk       => clk,
+        reset     => reset,
+        ibus_adr  => ibus_adr,
+        ibus_din  => ibus_din,
+        ibus_stb  => ibus_stb,
+        ibus_cyc  => ibus_cyc,
+        ibus_ack  => ibus_ack,
+        dbus_adr  => dbus_adr,
+        dbus_din  => dbus_din,
+        dbus_dout => dbus_dout,
+        dbus_we   => dbus_we,
+        dbus_sel  => dbus_sel,
+        dbus_stb  => dbus_stb,
+        dbus_cyc  => dbus_cyc,
+        dbus_ack  => dbus_ack
+      );
+  end generate;
 
 end architecture;

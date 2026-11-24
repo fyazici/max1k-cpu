@@ -81,7 +81,7 @@ begin
     m_adr  <= s_adr;
     m_we   <= s_we;
     m_sel  <= s_sel;
-    m_dout <= s_dout;
+    m_dout <= s_din;
   end generate;
 
   G_BACKWARD_REG : if G_MODE = "FULL" generate

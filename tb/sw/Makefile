@@ -62,7 +62,7 @@ GENERATED_BINARIES=$(BINARY).elf $(BINARY).bin $(BINARY).map $(BINARY).size $(BI
 
 %.bin: %.elf
 	$(OBJCOPY) -Obinary $(*).elf $(*).bin
-	./bin2mif $(*).bin
+	./bin2mif $(*).bin $(*).mif
 
 
 %.elf %.map: $(OBJS) $(LDSCRIPT)

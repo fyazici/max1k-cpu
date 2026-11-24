@@ -125,7 +125,7 @@ ee_u32 default_num_contexts = 1;
 */
 void portable_init(core_portable *p, int *argc, char *argv[])
 {
-    HAL_uart_init(UART0_BASEADDR, 1000000);
+    HAL_uart_init(UART0_BASEADDR, 6000000);
     printf("[INIT]\n");
 
     (void)argc; // prevent unused warning

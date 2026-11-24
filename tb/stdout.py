@@ -1,4 +1,9 @@
-fname = r"dbus.csv"
+import sys
+
+if len(sys.argv) > 1:
+    fname = sys.argv[1]
+else:
+    fname = r"dbus_mc.csv"
 
 with open(fname) as f:
     lines = f.readlines()

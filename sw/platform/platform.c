@@ -66,15 +66,16 @@ void HAL_cache_set_mask(volatile struct HAL_Cache *spCache, uint32_t mask)
   spCache->mask = mask;
 }
 
-void HAL_cache_invalidate(volatile struct HAL_Cache *spCache)
-{
-  spCache->invalidate = 1;
-}
-
 void HAL_cache_clear_counters(volatile struct HAL_Cache *spCache)
 {
+  spCache->stall_ctr = 0;
   spCache->hit_ctr = 0;
   spCache->miss_ctr = 0;
+}
+
+uint32_t HAL_cache_get_stall_ctr(volatile struct HAL_Cache *spCache)
+{
+  return spCache->stall_ctr;
 }
 
 uint32_t HAL_cache_get_hit_ctr(volatile struct HAL_Cache *spCache)

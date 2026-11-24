@@ -7,9 +7,6 @@ use work.cpu_pkg.all;
 
 entity alu is
   port (
-    clk   : in std_logic;
-    valid : in std_logic;
-    stall : out std_logic;
     op    : in std_logic_vector(3 downto 0);
     shamt : in std_logic_vector(4 downto 0);
     x     : in std_logic_vector(31 downto 0);
@@ -22,17 +19,14 @@ architecture rtl of alu is
 
 begin
 
-  -- combinational ALU, no stall
-  stall <= '0';
-
   PROC_SEQ : process (all)
   begin
     z <= (others => 'X');
     case (op) is
       when ALUOP_ADD =>
-        z <= std_logic_vector(signed(x) + signed(y));
+        z <= std_logic_vector(unsigned(x) + unsigned(y));
       when ALUOP_SUB =>
-        z <= std_logic_vector(signed(x) - signed(y));
+        z <= std_logic_vector(unsigned(x) - unsigned(y));
       when ALUOP_SLL =>
         z <= std_logic_vector(shift_left(unsigned(x), to_integer(unsigned(shamt))));
       when ALUOP_SLT =>
@@ -55,6 +49,14 @@ begin
         z <= x or y;
       when ALUOP_AND =>
         z <= x and y;
+      when ALUOP_IMM =>
+        z <= y;
+      when ALUOP_SH1ADD =>
+        z <= std_logic_vector(unsigned(x(30 downto 0) & "0") + unsigned(y));
+      when ALUOP_SH2ADD =>
+        z <= std_logic_vector(unsigned(x(29 downto 0) & "00") + unsigned(y));
+      when ALUOP_SH3ADD =>
+        z <= std_logic_vector(unsigned(x(28 downto 0) & "000") + unsigned(y));
       when others =>
         null;
     end case;

@@ -27,7 +27,7 @@ def analyze():
 
   # print(len(f_map), f_map[:10])
 
-  with open("trace.txt", "r") as f:
+  with open("trace_pp.txt", "r") as f:
     t_file = f.readlines()
 
   t_list = []
@@ -45,7 +45,7 @@ def analyze():
     vv = 100 * v / len(t_list)
     print(f"{k:8x} : {'*' * int(vv)} ({v}, {vv:.2f}%)")
 
-  exit()
+  # exit()
 
   t_insn = defaultdict(int)
   for t in t_list:
@@ -59,7 +59,8 @@ def analyze():
     vv = 100 * v / len(t_list)
     print(f"{k:10} : {'*' * int(vv)} ({v}, {vv:.2f}%)")
 
-  exit()
+  # exit()
+
   t_func = []
   for t in t_list:
     idx = bisect.bisect_left(f_map, t, key=lambda x: x.addr)

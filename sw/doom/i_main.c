@@ -44,13 +44,11 @@ int main()
 
   // mark sdram I$ cacheable
   HAL_cache_set_mask(ICACHE_BASEADDR, 0x00000001);
-  HAL_cache_invalidate(ICACHE_BASEADDR);
   HAL_cache_clear_counters(ICACHE_BASEADDR);
   printf("[PLT] I$ configured.\n");
 
   // mark sdram and flash D$ cacheable
   HAL_cache_set_mask(DCACHE_BASEADDR, 0x00010001);
-  HAL_cache_invalidate(DCACHE_BASEADDR);
   HAL_cache_clear_counters(DCACHE_BASEADDR);
   printf("[PLT] D$ configured.\n");
 

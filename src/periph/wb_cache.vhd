@@ -49,8 +49,6 @@ architecture rtl of wb_cache is
   constant C_ADR_W : natural := integer(ceil(log2(real(G_NUM_WORDS))));
   constant C_TAG_W : natural := 32 - C_ADR_W - 2;
 
-  signal vld_mem : std_logic_vector(G_NUM_WORDS - 1 downto 0) := (others => '0');
-
   signal mem_adr : std_logic_vector(C_ADR_W - 1 downto 0);
   signal mem_we  : std_logic := '0';
 
@@ -78,6 +76,7 @@ architecture rtl of wb_cache is
   signal cache_invalidate : std_logic                     := '0';
   signal hit_ctr          : unsigned(31 downto 0)         := (others => '0');
   signal miss_ctr         : unsigned(31 downto 0)         := (others => '0');
+  signal stall_ctr        : unsigned(31 downto 0)         := (others => '0');
 
 begin
 
@@ -104,25 +103,29 @@ begin
           end if;
         end if;
 
+        if s_cyc = '1' and s_stb = '1' and s_ack = '0' then
+          stall_ctr <= stall_ctr + 1;
+        end if;
+
         if s_csr_cyc = '1' and s_csr_stb = '1' and s_csr_ack = '0' then
           s_csr_ack <= '1';
           if s_csr_we = '1' then
             case (s_csr_adr(3 downto 2)) is
-              when "00" => cache_mask       <= s_csr_din;
-              when "01" => cache_invalidate <= s_csr_din(0);
-              when "10" => hit_ctr          <= (others => '0');
-              when "11" => miss_ctr         <= (others => '0');
+              when "00" => cache_mask <= s_csr_din;
+              when "01" => stall_ctr  <= (others => '0');
+              when "10" => hit_ctr    <= (others => '0');
+              when "11" => miss_ctr   <= (others => '0');
 
               when others => null;
             end case;
           else
             case (s_csr_adr(3 downto 2)) is
               when "00" => s_csr_dout <= cache_mask;
-              when "01" => s_csr_dout <= (others => '0');
+              when "01" => s_csr_dout <= std_logic_vector(stall_ctr);
               when "10" => s_csr_dout <= std_logic_vector(hit_ctr);
               when "11" => s_csr_dout <= std_logic_vector(miss_ctr);
 
-              when others => null;
+              when others => s_csr_dout <= (others => 'X');
             end case;
           end if;
         end if;
@@ -136,16 +139,13 @@ begin
   begin
     if rising_edge(clk) then
       if reset = '1' then
-        mem_we <= '0';
-        s_ack  <= '0';
-        m_cyc  <= '0';
-        m_stb  <= '0';
-        state  <= S_idle;
+        m_cyc <= '0';
+        m_stb <= '0';
+        state <= S_idle;
       else
-        mem_we <= '0';
-        s_ack  <= '0';
 
-        tag_din <= s_adr(31 downto C_ADR_W + 2);
+        tag_din      <= s_adr(31 downto C_ADR_W + 2);
+        is_cacheable <= cache_mask(to_integer(unsigned(s_adr(31 downto 27))));
 
         case (state) is
           when S_idle =>
@@ -167,15 +167,6 @@ begin
             end if;
 
           when S_write =>
-            s_ack <= '1';
-
-            if is_hit = '1' then
-              mem_we   <= '1';
-              data_sel <= s_sel;
-              data_din <= s_din;
-              vld_din  <= '1';
-            end if;
-
             if m_ack = '1' then
               m_cyc <= '0';
               m_stb <= '0';
@@ -193,9 +184,7 @@ begin
 
           when S_check =>
             if is_hit = '1' then
-              s_dout <= data_dout;
-              s_ack  <= '1';
-              state  <= S_idle;
+              state <= S_idle;
             else
               -- miss: read and allocate
               m_cyc <= '1';
@@ -205,16 +194,9 @@ begin
 
           when S_read =>
             if m_ack = '1' then
-              m_cyc  <= '0';
-              m_stb  <= '0';
-              s_dout <= m_din;
-              s_ack  <= '1';
-
-              mem_we   <= is_cacheable;
-              data_sel <= (others => '1');
-              data_din <= m_din;
-              vld_din  <= '1';
-              state    <= S_idle;
+              m_cyc <= '0';
+              m_stb <= '0';
+              state <= S_idle;
             end if;
           when others =>
             null;
@@ -223,7 +205,49 @@ begin
     end if;
   end process;
 
-  is_cacheable <= cache_mask(to_integer(unsigned(s_adr(31 downto 27))));
+  PROC_COMB : process (all)
+  begin
+    mem_we   <= '0';
+    data_sel <= (others => 'X');
+    data_din <= (others => 'X');
+    vld_din  <= 'X';
+
+    s_dout <= (others => 'X');
+    s_ack  <= '0';
+
+    case (state) is
+      when S_idle =>
+        null;
+
+      when S_write =>
+        s_ack <= '1';
+        if is_hit = '1' then
+          mem_we   <= '1';
+          data_sel <= s_sel;
+          data_din <= s_din;
+          vld_din  <= '1';
+        end if;
+
+      when S_write_ack =>
+        null;
+
+      when S_check =>
+        if is_hit = '1' then
+          s_dout <= data_dout;
+          s_ack  <= '1';
+        end if;
+
+      when S_read =>
+        if m_ack = '1' then
+          s_dout   <= m_din;
+          s_ack    <= '1';
+          mem_we   <= is_cacheable;
+          data_sel <= (others => '1');
+          data_din <= m_din;
+          vld_din  <= '1';
+        end if;
+    end case;
+  end process;
 
   is_hit <= '1' when (is_cacheable = '1' and vld_dout = '1' and tag_dout = tag_din) else
     '0';
@@ -256,7 +280,7 @@ begin
 
   vtag_din(C_TAG_W - 1 downto 0) <= tag_din;
   vtag_din(C_TAG_W)              <= vld_din;
-  
+
   tag_dout <= vtag_dout(C_TAG_W - 1 downto 0);
   vld_dout <= vtag_dout(C_TAG_W);
 

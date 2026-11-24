@@ -8,16 +8,16 @@ SIZE    := $(PREFIX)-size
 OBJCOPY := $(PREFIX)-objcopy
 OBJDUMP := $(PREFIX)-objdump
 
-CFLAGS  += -std=c99
-CFLAGS  += -march=rv32im_zicsr -mabi=ilp32
+CFLAGS  += -std=c99 -Wall -Wextra
+CFLAGS  += -march=rv32im_zicsr_zba -mabi=ilp32
 CFLAGS  += -fno-common -ffunction-sections -fdata-sections 
 CFLAGS  += -I./platform -I./doom -I./shell
-CFLAGS  += -O3 -funroll-loops -flto
+CFLAGS  += -O3 -funroll-loops -flto -fwrapv -fno-strict-aliasing
 CFLAGS  += -DNORMALUNIX -DVGA_VIDEO #-DXTERM_VIDEO
 
 LDFLAGS += --static -nostartfiles -flto=auto
 LDFLAGS += -Tplatform/lscript.ld
-LDFLAGS += -march=rv32im_zicsr -mabi=ilp32
+LDFLAGS += -march=rv32im_zicsr_zba -mabi=ilp32
 LDFLAGS += -Wl,-Map=$(TARGET).map -Wl,--cref
 LDFLAGS += -Wl,--gc-sections
 LDFLAGS += -Wl,--start-group -lc -lgcc -lnosys -Wl,--end-group

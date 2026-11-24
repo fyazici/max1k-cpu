@@ -197,7 +197,7 @@ use ieee.math_real.all;
 library altera_mf;
 use altera_mf.altera_mf_components.all;
 
-entity vga_320x200 is
+entity vga_320x240 is
   port (
     clk   : in std_logic;
     reset : in std_logic;
@@ -223,9 +223,9 @@ entity vga_320x200 is
     gout  : out std_logic_vector(7 downto 0);
     bout  : out std_logic_vector(7 downto 0)
   );
-end entity vga_320x200;
+end entity vga_320x240;
 
-architecture rtl of vga_320x200 is
+architecture rtl of vga_320x240 is
 
   signal dma_mask : std_logic                     := '0';
   signal fb_addr  : std_logic_vector(31 downto 0) := (others => '0');
