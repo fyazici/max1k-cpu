@@ -36,8 +36,8 @@ architecture rtl of lsu is
   type t_state is (S_idle, S_w1, S_w2, S_r1, S_r2);
   signal state : t_state := S_idle;
 
-  signal adr_i : unsigned(29 downto 0);
-  signal off_i : natural range 0 to 3;
+  signal adr_i, adr_n : unsigned(29 downto 0);
+  signal off_i        : natural range 0 to 3;
 
   signal ssel : std_logic_vector(7 downto 0);
 
@@ -64,6 +64,7 @@ begin
           when S_idle =>
             if valid = '1' and done = '0' then
               adr_i <= unsigned(addr(31 downto 2));
+              adr_n <= unsigned(addr(31 downto 2)) + 1;
 
               v_off := to_integer(unsigned(addr(1 downto 0)));
               off_i <= v_off;
@@ -96,7 +97,7 @@ begin
           when S_w1 =>
             if dbus_ack = '1' then
               if ssel(7 downto 4) /= "0000" then
-                adr_i <= adr_i + 1;
+                adr_i <= adr_n;
                 state <= S_w2;
               else
                 done  <= '1';
@@ -115,7 +116,7 @@ begin
               end loop;
 
               if ssel(7 downto 4) /= "0000" then
-                adr_i <= adr_i + 1;
+                adr_i <= adr_n;
                 state <= S_r2;
               else
                 done  <= '1';

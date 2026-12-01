@@ -204,15 +204,13 @@ architecture rtl of cpu_multicycle is
   signal rs2_sel    : std_logic_vector(4 downto 0);
   signal rs2_dout_r : std_logic_vector(31 downto 0);
 
-  signal alu_op    : std_logic_vector(3 downto 0);
-  signal alu_xsrc  : std_logic_vector(0 downto 0);
-  signal alu_x     : std_logic_vector(31 downto 0);
-  signal alu_ysrc  : std_logic_vector(0 downto 0);
-  signal alu_y     : std_logic_vector(31 downto 0);
-  signal alu_shsrc : std_logic_vector(0 downto 0);
-  signal alu_shamt : std_logic_vector(4 downto 0);
-  signal alu_z     : std_logic_vector(31 downto 0);
-  signal alu_z_r   : std_logic_vector(31 downto 0);
+  signal alu_op   : std_logic_vector(3 downto 0);
+  signal alu_xsrc : std_logic_vector(0 downto 0);
+  signal alu_x    : std_logic_vector(31 downto 0);
+  signal alu_ysrc : std_logic_vector(0 downto 0);
+  signal alu_y    : std_logic_vector(31 downto 0);
+  signal alu_z    : std_logic_vector(31 downto 0);
+  signal alu_z_r  : std_logic_vector(31 downto 0);
 
   signal rd_src : std_logic_vector(2 downto 0);
 
@@ -294,7 +292,6 @@ begin
       alu_op        => alu_op,
       alu_xsrc      => alu_xsrc,
       alu_ysrc      => alu_ysrc,
-      alu_shsrc     => alu_shsrc,
       rd_src        => rd_src,
       lsu_size      => lsu_size,
       lsu_signext   => lsu_signext,
@@ -404,24 +401,13 @@ begin
       q   => alu_y
     );
 
-  U_ALU_SHMUX : entity work.mux2
-    generic map(G_DW => 5)
-    port map
-    (
-      sel => alu_shsrc,
-      d0  => instr(24 downto 20), -- SHSRC_I
-      d1  => rs2_dout_r(4 downto 0), -- SHSRC_R
-      q   => alu_shamt
-    );
-
   U_ALU : entity work.alu
     port map
     (
-      op    => alu_op,
-      shamt => alu_shamt,
-      x     => alu_x,
-      y     => alu_y,
-      z     => alu_z
+      op => alu_op,
+      x  => alu_x,
+      y  => alu_y,
+      z  => alu_z
     );
 
   U_ALU_Z_REG : entity work.regce

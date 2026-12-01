@@ -38,8 +38,6 @@ architecture rtl of s_decode is
     alu_op        : std_logic_vector(3 downto 0);
     alu_xsrc      : std_logic_vector(0 downto 0);
     alu_ysrc      : std_logic_vector(0 downto 0);
-    alu_shsrc     : std_logic_vector(0 downto 0);
-    alu_shamt_i   : std_logic_vector(4 downto 0);
     rd_src        : std_logic_vector(2 downto 0);
     lsu_size      : std_logic_vector(1 downto 0);
     lsu_signext   : std_logic;
@@ -52,32 +50,6 @@ architecture rtl of s_decode is
     csr_src       : std_logic_vector(1 downto 0);
   end record;
 
-  constant C_D2R_INIT : t_d2r := (
-  pc => (others => '0'),
-  pc_src        => '0',
-  b_ovr         => '0',
-  b_sel => (others => '0'),
-  rd_sel => (others => '0'),
-  rs1_sel => (others => '0'),
-  rs2_sel => (others => '0'),
-  imm => (others => '0'),
-  alu_op => (others => '0'),
-  alu_xsrc => (others => '0'),
-  alu_ysrc => (others => '0'),
-  alu_shsrc => (others => '0'),
-  alu_shamt_i => (others => '0'),
-  rd_src => (others => '0'),
-  lsu_size => (others => '0'),
-  lsu_signext   => '0',
-  mem_mask      => '0',
-  mem_we        => '0',
-  wb_mask       => '0',
-  alu_active    => '0',
-  muldiv_active => '0',
-  muldiv_op => (others => '0'),
-  csr_src => (others => '0')
-  );
-
   signal d2r_vld, d2r_rdy : std_logic;
   signal d2r_int, d2r     : t_d2r;
 
@@ -85,20 +57,11 @@ architecture rtl of s_decode is
   signal rs2_used : std_logic;
   signal rd_used  : std_logic;
 
-  signal imm_sel   : std_logic_vector(2 downto 0);
-  signal alu_shsrc : std_logic_vector(0 downto 0);
+  signal imm_sel : std_logic_vector(2 downto 0);
 
   signal rd_map                            : std_logic_vector(31 downto 0);
   signal rs1_hazard, rs2_hazard, rd_hazard : std_logic;
   signal hazard                            : std_logic;
-
-  --
-
-  signal alu_shsrc_r   : std_logic_vector(0 downto 0);
-  signal alu_shamt_i_r : std_logic_vector(4 downto 0);
-  signal alu_shmux_q   : std_logic_vector(4 downto 0);
-  signal rs1_dout      : std_logic_vector(31 downto 0);
-  signal rs2_dout      : std_logic_vector(31 downto 0);
 
 begin
 
@@ -152,7 +115,6 @@ begin
       alu_op        => d2r_int.alu_op,
       alu_xsrc      => d2r_int.alu_xsrc,
       alu_ysrc      => d2r_int.alu_ysrc,
-      alu_shsrc     => d2r_int.alu_shsrc,
       rd_src        => d2r_int.rd_src,
       lsu_size      => d2r_int.lsu_size,
       lsu_signext   => d2r_int.lsu_signext,
@@ -173,9 +135,8 @@ begin
       imm   => d2r_int.imm
     );
 
-  d2r_int.b_sel       <= f2d.instr(14 downto 12);
-  d2r_int.pc          <= f2d.pc;
-  d2r_int.alu_shamt_i <= f2d.instr(24 downto 20);
+  d2r_int.b_sel <= f2d.instr(14 downto 12);
+  d2r_int.pc    <= f2d.pc;
 
   -----------------------------------------------------------------------------
 
@@ -185,9 +146,7 @@ begin
   begin
     if rising_edge(clk) then
       if reset = '1' then
-        d2e_vld       <= '0';
-        alu_shsrc_r   <= (others => '0');
-        alu_shamt_i_r <= (others => '0');
+        d2e_vld <= '0';
       elsif d2r_rdy = '1' then
         d2e_vld           <= d2r_vld;
         d2e.pc            <= d2r.pc;
@@ -209,8 +168,6 @@ begin
         d2e.muldiv_active <= d2r.muldiv_active;
         d2e.muldiv_op     <= d2r.muldiv_op;
         d2e.csr_src       <= d2r.csr_src;
-        alu_shsrc_r       <= d2r.alu_shsrc;
-        alu_shamt_i_r     <= d2r.alu_shamt_i;
       end if;
     end if;
   end process;
@@ -230,25 +187,10 @@ begin
 
       read_en  => d2r_rdy,
       rs1_sel  => d2r.rs1_sel(4 downto 0),
-      rs1_dout => rs1_dout,
+      rs1_dout => d2e.rs1,
       rs2_sel  => d2r.rs2_sel(4 downto 0),
-      rs2_dout => rs2_dout
+      rs2_dout => d2e.rs2
     );
-
-  d2e.rs1 <= rs1_dout;
-  d2e.rs2 <= rs2_dout;
-
-  U_ALU_SHMUX : entity work.mux2
-    generic map(G_DW => 5)
-    port map
-    (
-      sel => alu_shsrc_r,
-      d0  => alu_shamt_i_r, -- SHSRC_I
-      d1  => rs2_dout(4 downto 0), -- SHSRC_R
-      q   => alu_shmux_q
-    );
-
-  d2e.alu_shamt <= alu_shmux_q;
 
   w2d_rdy <= '1';
 

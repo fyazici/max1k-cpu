@@ -21,7 +21,6 @@ entity decode is
     alu_op        : out std_logic_vector(3 downto 0);
     alu_xsrc      : out std_logic_vector(0 downto 0);
     alu_ysrc      : out std_logic_vector(0 downto 0);
-    alu_shsrc     : out std_logic_vector(0 downto 0);
     rd_src        : out std_logic_vector(2 downto 0);
     lsu_size      : out std_logic_vector(1 downto 0);
     lsu_signext   : out std_logic;
@@ -53,7 +52,6 @@ begin
     alu_op        <= instr(14 downto 12) & "0";
     alu_xsrc      <= XSRC_RS1;
     alu_ysrc      <= YSRC_I;
-    alu_shsrc     <= SHSRC_I;
     rd_src        <= RDSRC_ALU;
     lsu_size      <= instr(13 downto 12);
     lsu_signext   <= not(instr(14));
@@ -157,7 +155,6 @@ begin
           alu_active <= '1';
           alu_xsrc   <= XSRC_RS1;
           alu_ysrc   <= YSRC_I;
-          alu_shsrc  <= SHSRC_I;
           rd_src     <= RDSRC_ALU;
           wb_mask    <= '1';
 
@@ -176,7 +173,6 @@ begin
             alu_active <= '1';
             alu_xsrc   <= XSRC_RS1;
             alu_ysrc   <= YSRC_R;
-            alu_shsrc  <= SHSRC_R;
             rd_src     <= RDSRC_ALU;
           else -- MUL/DIV/...
             muldiv_active <= '1';

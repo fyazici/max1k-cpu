@@ -101,11 +101,10 @@ begin
   U_ALU : entity work.alu
     port map
     (
-      op    => d2e.alu_op,
-      shamt => d2e.alu_shamt,
-      x     => alu_x,
-      y     => alu_y,
-      z     => e2m_int.alu_z
+      op => d2e.alu_op,
+      x  => alu_x,
+      y  => alu_y,
+      z  => e2m_int.alu_z
     );
 
   U_MULDIV : entity work.muldiv

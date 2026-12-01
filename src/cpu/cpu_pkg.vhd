@@ -24,7 +24,6 @@ package cpu_pkg is
     alu_op        : std_logic_vector(3 downto 0);
     alu_xsrc      : std_logic_vector(0 downto 0);
     alu_ysrc      : std_logic_vector(0 downto 0);
-    alu_shamt     : std_logic_vector(4 downto 0);
     rd_src        : std_logic_vector(2 downto 0);
     lsu_size      : std_logic_vector(1 downto 0);
     lsu_signext   : std_logic;
@@ -93,9 +92,6 @@ package cpu_pkg is
 
   constant YSRC_R : std_logic_vector(0 downto 0) := "0";
   constant YSRC_I : std_logic_vector(0 downto 0) := "1";
-
-  constant SHSRC_I : std_logic_vector(0 downto 0) := "0";
-  constant SHSRC_R : std_logic_vector(0 downto 0) := "1";
 
   constant ISEL_I : std_logic_vector(2 downto 0) := "000"; -- I-type
   constant ISEL_S : std_logic_vector(2 downto 0) := "001"; -- S-type
