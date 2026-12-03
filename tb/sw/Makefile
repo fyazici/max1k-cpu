@@ -1,13 +1,13 @@
-OBJS = startup.o platform.o coremark/core_portme.o coremark/cvt.o coremark/core_util.o coremark/core_list_join.o coremark/core_state.o coremark/core_matrix.o coremark/core_main.o
+OBJS = platform/startup.o platform/platform.o coremark/core_portme.o coremark/cvt.o coremark/core_util.o coremark/core_list_join.o coremark/core_state.o coremark/core_matrix.o coremark/core_main.o
 
 # Our output name
 BINARY = core_main
 
-LDSCRIPT = lscript.ld
+LDSCRIPT = platform/lscript.ld
 
 # Target-specific flags
 FP_FLAGS    ?= 
-ARCH_FLAGS   = -march=rv32im_zicsr -mabi=ilp32 $(FP_FLAGS)
+ARCH_FLAGS   = -march=rv32im_zicsr_zba -mabi=ilp32 $(FP_FLAGS)
 
 # Compiler configuration
 PREFIX      ?= riscv32-unknown-elf
@@ -19,7 +19,7 @@ SIZE        := $(PREFIX)-size
 OBJCOPY     := $(PREFIX)-objcopy
 OBJDUMP     := $(PREFIX)-objdump
 GDB         := $(PREFIX)-gdb
-OPT         := -O2
+OPT         := -O3 -flto -funroll-loops
 DEBUG       := 
 CSTD        ?= -std=c99
 
@@ -29,7 +29,7 @@ TGT_CFLAGS  += $(ARCH_FLAGS)
 TGT_CFLAGS  += -Wall -Wextra -Wshadow -Wimplicit-function-declaration
 TGT_CFLAGS  += -Wredundant-decls -Wmissing-prototypes -Wstrict-prototypes
 TGT_CFLAGS  += -fno-common -ffunction-sections -fdata-sections
-TGT_CFLAGS  += -I./ -Icoremark/
+TGT_CFLAGS  += -Iplatform/ -Icoremark/
 TGT_CFLAGS  += -Wno-unused-parameter
 
 # C preprocessor common flags
@@ -45,8 +45,8 @@ TGT_LDFLAGS     += -Wl,-Map=$(*).map -Wl,--cref
 TGT_LDFLAGS     += -Wl,--gc-sections
 
 # Used libraries
-DEFS        += -DCORE_DEBUG=0 -DPERFORMANCE_RUN=1 -DITERATIONS=500
-LDFLAGS     +=
+DEFS        += -DCORE_DEBUG=0 -DPERFORMANCE_RUN=1 -DITERATIONS=1000
+LDFLAGS     += -flto=auto
 LDLIBS      += 
 LDLIBS      += -Wl,--start-group -lc -lgcc -lnosys -Wl,--end-group
 

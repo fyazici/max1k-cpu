@@ -544,7 +544,6 @@ begin
 
         SDRAM_A   => SDRAM_A,
         SDRAM_BA  => SDRAM_BA,
-        SDRAM_CLK => open,
         SDRAM_CKE => SDRAM_CKE,
         SDRAM_CAS => SDRAM_CAS,
         SDRAM_CS  => SDRAM_CS,

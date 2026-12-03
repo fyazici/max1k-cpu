@@ -119,6 +119,9 @@ time_in_secs(CORE_TICKS ticks)
 
 ee_u32 default_num_contexts = 1;
 
+uint64_t last_cyc = 0;
+uint64_t last_ins = 0;
+
 /* Function : portable_init
         Target specific initialization code
         Test for some common mistakes.
@@ -145,13 +148,14 @@ void portable_init(core_portable *p, int *argc, char *argv[])
 
     // mark lower 128MB (includes 0-8MB sdram) I$ cacheable
     HAL_cache_set_mask(ICACHE_BASEADDR, 0x00000001);
-    HAL_cache_invalidate(ICACHE_BASEADDR);
     HAL_cache_clear_counters(ICACHE_BASEADDR);
 
     // mark lower 128MB (includes 0-8MB sdram) D$ cacheable
     HAL_cache_set_mask(DCACHE_BASEADDR, 0x00000001);
-    HAL_cache_invalidate(DCACHE_BASEADDR);
     HAL_cache_clear_counters(DCACHE_BASEADDR);
+
+    last_cyc = csr_read_mcycle();
+    last_ins = csr_read_minstret();
 }
 /* Function : portable_fini
         Target specific final code
@@ -160,24 +164,26 @@ void portable_fini(core_portable *p)
 {
     p->portable_id = 0;
 
-    HAL_cache_set_mask(ICACHE_BASEADDR, 0x00000000);
-    HAL_cache_set_mask(DCACHE_BASEADDR, 0x00000000);
+    uint64_t cycles = csr_read_mcycle();
+    uint64_t instret = csr_read_minstret();
+    uint64_t c_diff = cycles - last_cyc;
+    uint64_t i_diff = instret - last_ins;
 
-    uint32_t cycles = csr_read_mcycle();
-    uint32_t instret = csr_read_minstret();
+    uint32_t stall_ctr_i = HAL_cache_get_stall_ctr(ICACHE_BASEADDR);
     uint32_t hit_ctr_i = HAL_cache_get_hit_ctr(ICACHE_BASEADDR);
     uint32_t miss_ctr_i = HAL_cache_get_miss_ctr(ICACHE_BASEADDR);
+    uint32_t stall_ctr_d = HAL_cache_get_stall_ctr(DCACHE_BASEADDR);
     uint32_t hit_ctr_d = HAL_cache_get_hit_ctr(DCACHE_BASEADDR);
     uint32_t miss_ctr_d = HAL_cache_get_miss_ctr(DCACHE_BASEADDR);
 
-    float cpi_int = (float)cycles / (float)instret;
-    printf("[FINI] C: %lu I: %lu CPI: %.3f\n", cycles, instret, cpi_int);
-
+    float cpi_int = (float)c_diff / (float)i_diff;
+    printf("[PLT] C: %llu I: %llu CPI: %.3f\n", c_diff, i_diff, cpi_int);
     float hit_rate_i = (float)hit_ctr_i / ((float)hit_ctr_i + (float)miss_ctr_i);
-    printf("[FINI] I$ H: %u M: %u HitRate: %.3f\n", hit_ctr_i, miss_ctr_i, hit_rate_i);
-
+    float stall_per_i = (float)stall_ctr_i / ((float)hit_ctr_i + (float)miss_ctr_i);
+    printf("[PLT] I$ H: %lu M: %lu (%.3f) S: %lu (%.3f)\n", hit_ctr_i, miss_ctr_i, hit_rate_i, stall_ctr_i, stall_per_i);
     float hit_rate_d = (float)hit_ctr_d / ((float)hit_ctr_d + (float)miss_ctr_d);
-    printf("[FINI] D$ H: %u M: %u HitRate: %.3f\n", hit_ctr_d, miss_ctr_d, hit_rate_d);
+    float stall_per_d = (float)stall_ctr_d / ((float)hit_ctr_d + (float)miss_ctr_d);
+    printf("[PLT] D$ H: %lu M: %lu (%.3f) S: %lu (%.3f)\n", hit_ctr_d, miss_ctr_d, hit_rate_d, stall_ctr_d, stall_per_d);
 
     while (1)
         ;

@@ -1,3 +1,12 @@
+2026-12-03:
+  - sdram latency optimizations.
+  - decode latency optimization.
+E1M1 =>
+[PLT] FPS=20.297
+[PLT] C: 103461082 I: 20961210 CPI: 4.936
+[PLT] I$ H: 20565755 M: 395445 (0.981) S: 25710449 (1.227)
+[PLT] D$ H: 3250741 M: 862910 (0.790) S: 26241163 (6.379)
+==========================================================
 2026-11-24:
   - pipelined and other improvements.
 E1M1 =>

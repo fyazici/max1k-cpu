@@ -61,15 +61,15 @@ architecture rtl of sdram_ctl is
   signal ctr_tmr : natural range 0 to 15 := 0;
   signal ctr_aux : natural range 0 to 15 := 0;
 
-  constant t_RP  : natural := 3; -- >15 ns
-  constant t_RSC : natural := 1;
-  constant t_RC  : natural := 10; -- >60 ns
-  constant t_RCD : natural := 3; -- >15 ns
-  constant t_WR  : natural := 2 + 1; -- BL=1 => tRAS>42
-  constant t_CAS : natural := 2; -- mode reg
-  constant t_REF : natural := 64000000/4096/13; -- 64ms/4096/??ns
+  constant t_RP  : natural := 2; -- >15 ns
+  constant t_RSC : natural := 2;
+  constant t_RC  : natural := 7; -- >60 ns
+  constant t_RCD : natural := 2; -- >15 ns
+  constant t_WR  : natural := 2; -- BL=1 => tRAS>42
+  constant t_CAS : natural := 2 + 1; -- CL=2, +1 for multicycle path
+  constant t_REF : natural := 64000000/4096/10; -- 64ms/4096/10ns
 
-  signal ctr_ref : natural range 0 to t_REF := t_REF;
+  signal ctr_ref : natural range 0 to t_REF - 1 := t_REF - 1;
 
   signal adr_int : std_logic_vector(21 downto 0);
 
@@ -111,7 +111,7 @@ begin
       if reset = '1' then
         state   <= S_init;
         ctr_tmr <= 0;
-        ctr_ref <= t_REF;
+        ctr_ref <= t_REF - 1;
       else
         if ctr_ref > 0 then
           ctr_ref <= ctr_ref - 1;
@@ -126,7 +126,7 @@ begin
             when S_init =>
               SDRAM_CMD   <= CMD_PRECHARGE;
               SDRAM_A(10) <= '1'; -- all banks
-              ctr_tmr     <= t_RP;
+              ctr_tmr     <= t_RP - 1;
               state       <= S_init_1;
             when S_init_1 =>
               SDRAM_CMD <= CMD_LOADMODE;
@@ -138,16 +138,16 @@ begin
                 when 8      => SDRAM_A <= "000000100011"; -- BRBW, CL2, SEQ, BL8
                 when others => null;
               end case;
-              ctr_tmr <= t_RSC;
+              ctr_tmr <= t_RSC - 1;
               state   <= S_init_2;
             when S_init_2 =>
               SDRAM_CMD <= CMD_AUTOREFRESH;
-              ctr_tmr   <= t_RC;
+              ctr_tmr   <= t_RC - 1;
               ctr_aux   <= 1;
               state     <= S_init_3;
             when S_init_3 =>
               SDRAM_CMD <= CMD_AUTOREFRESH;
-              ctr_tmr   <= t_RC;
+              ctr_tmr   <= t_RC - 1;
               if ctr_aux < 8 then
                 ctr_aux <= ctr_aux + 1;
               else
@@ -160,7 +160,7 @@ begin
                   SDRAM_CMD <= CMD_ACTIVE;
                   SDRAM_BA  <= adr_int(21 downto 20);
                   SDRAM_A   <= adr_int(19 downto 8);
-                  ctr_tmr   <= t_RCD;
+                  ctr_tmr   <= t_RCD - 1;
                   if s_we = '1' then
                     state <= S_write;
                   else
@@ -169,8 +169,8 @@ begin
                 end if;
               else
                 SDRAM_CMD <= CMD_AUTOREFRESH;
-                ctr_ref   <= t_REF;
-                ctr_tmr   <= t_RC;
+                ctr_ref   <= t_REF - 1;
+                ctr_tmr   <= t_RC - 1;
               end if;
 
             when S_write =>
@@ -182,7 +182,7 @@ begin
               SDRAM_DQM           <= not(s_sel(1 downto 0));
               if G_BURST_LEN = 1 then
                 s_ack   <= '1';
-                ctr_tmr <= t_WR;
+                ctr_tmr <= t_WR - 1 + 1;
                 state   <= S_precharge;
               else
                 ctr_tmr <= 0;
@@ -197,7 +197,7 @@ begin
               ctr_tmr   <= 0;
               if ctr_aux = (G_BURST_LEN - 1) then
                 s_ack   <= '1';
-                ctr_tmr <= t_WR;
+                ctr_tmr <= t_WR - 1;
                 state   <= S_precharge;
               end if;
 
@@ -207,7 +207,7 @@ begin
               SDRAM_A(10)         <= '0'; -- no AP
               SDRAM_A(7 downto 0) <= adr_int(7 downto 0);
               SDRAM_DQM           <= "00";
-              ctr_tmr             <= t_CAS;
+              ctr_tmr             <= t_CAS - 1;
               state               <= S_read_1;
 
             when S_read_1 =>
@@ -235,7 +235,7 @@ begin
             when S_precharge =>
               SDRAM_CMD   <= CMD_PRECHARGE;
               SDRAM_A(10) <= '1'; -- all banks
-              ctr_tmr     <= t_RP;
+              ctr_tmr     <= t_RP - 1;
               state       <= S_idle;
 
             when others =>

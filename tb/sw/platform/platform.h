@@ -15,6 +15,9 @@ extern int errno;
 #define GPIO0_HIGHADDR ((void *)0xA000FFFF)
 #define UART0_BASEADDR ((void *)0xA0010000)
 #define UART0_HIGHADDR ((void *)0xA001FFFF)
+#define VGA0_BASEADDR ((void *)0xA0020000)
+#define VGA0_HIGHADDR ((void *)0xA002FFFF)
+#define VGA0_PALADDR (VGA0_BASEADDR + 0x400)
 #define ICACHE_BASEADDR ((void *)0xFFF00000)
 #define ICACHE_HIGHADDR ((void *)0xFFF0FFFF)
 #define DCACHE_BASEADDR ((void *)0xFFF10000)
@@ -31,6 +34,12 @@ extern int errno;
       :                       \
       : "memory");            \
   __tmp;                      \
+})
+
+#define READ_PC ({                            \
+  uintptr_t pc;                               \
+  __asm__ volatile("auipc %0, 0" : "=r"(pc)); \
+  pc;                                         \
 })
 
 uint64_t csr_read_mcycle(void);
@@ -51,6 +60,7 @@ struct HAL_Uart
 
 int HAL_uart_init(volatile struct HAL_Uart *spUart, const int baudrate);
 void HAL_uart_putc(volatile struct HAL_Uart *spUart, char c);
+int HAL_uart_available(volatile struct HAL_Uart *spUart);
 char HAL_uart_getc(volatile struct HAL_Uart *spUart);
 
 struct HAL_Gpio
@@ -61,21 +71,34 @@ struct HAL_Gpio
   uint32_t odr;
 };
 
+struct HAL_VGA
+{
+  struct
+  {
+    uint8_t dma_mask : 1;
+    uint32_t reserved : 31;
+  } control;
+  uint32_t fb_addr;
+};
+
 struct HAL_Cache
 {
   uint32_t mask;
-  uint32_t invalidate;
+  uint32_t stall_ctr;
   uint32_t hit_ctr;
   uint32_t miss_ctr;
 };
 
 void HAL_cache_set_mask(volatile struct HAL_Cache *spCache, uint32_t mask);
-void HAL_cache_invalidate(volatile struct HAL_Cache *spCache);
 void HAL_cache_clear_counters(volatile struct HAL_Cache *spCache);
+uint32_t HAL_cache_get_stall_ctr(volatile struct HAL_Cache *spCache);
 uint32_t HAL_cache_get_hit_ctr(volatile struct HAL_Cache *spCache);
 uint32_t HAL_cache_get_miss_ctr(volatile struct HAL_Cache *spCache);
 
 void outbyte(char);
+
+void setDebugLevel(char lvl);
+void dbgPrintf(char lvl, char *fmt, ...);
 
 int _close(int file);
 int _execve(char *name, char **argv, char **env);
@@ -96,5 +119,8 @@ int _wait(int *status);
 int _write(int file, char *ptr, int len);
 
 void usleep(uint32_t us);
+
+/* Needed for DOOM */
+int access(const char *_Filename, int _AccessMode);
 
 #endif /* _PLATFORM_H_ */

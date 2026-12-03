@@ -170,11 +170,11 @@ int _fstat(int file, struct stat *st)
   int r = 0;
   st->st_mode = S_IFCHR;
 
-#if SYSCALL_DBG
+#ifdef SYSCALL_DBG
   dbgPrintf(7, "[PLT] _fstat(file=%d, st=%zu) = %d\n", file, (uintptr_t)st, r);
 #endif
 
-  return 0;
+  return r;
 }
 
 __attribute__((used)) int _getpid(void)

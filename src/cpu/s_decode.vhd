@@ -65,22 +65,16 @@ architecture rtl of s_decode is
 
 begin
 
-  f2d_rdy <= (d2r_rdy or not(d2r_vld)) and not(hazard);
+  f2d_rdy <= d2r_rdy and not(hazard);
+  d2r_vld <= f2d_vld and not(hazard);
+  d2r     <= d2r_int;
 
   PROC_FSM : process (clk)
   begin
     if rising_edge(clk) then
       if reset = '1' then
-        d2r_vld <= '0';
-        rd_map  <= (others => '0');
+        rd_map <= (others => '0');
       else
-        if f2d_rdy = '1' then
-          d2r_vld <= f2d_vld;
-          d2r     <= d2r_int;
-        elsif d2r_rdy = '1' then
-          d2r_vld <= '0';
-        end if;
-
         if w2d_vld = '1' and w2d.rd_we = '1' then
           rd_map(to_integer(unsigned(w2d.rd_sel))) <= '0';
         end if;

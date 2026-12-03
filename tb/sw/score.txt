@@ -1,4 +1,24 @@
 ======================================================================
+2026-12-03: sdram latency optimizations. decode latency optimization.
+2K performance run parameters for coremark.
+CoreMark Size    : 666
+Total ticks      : 1185562967
+Total time (secs): 11
+Iterations/Sec   : 90
+Iterations       : 1000
+Compiler version : GCC16.1.0
+Compiler flags   : -O2
+Memory location  : STACK
+seedcrc          : 0xe9f5
+[0]crclist       : 0xe714
+[0]crcmatrix     : 0x1fd7
+[0]crcstate      : 0x8e3a
+[0]crcfinal      : 0xd340
+Correct operation validated. See README.md for run and reporting rules.
+[PLT] C: 1185748401 I: 282402259 CPI: 4.199
+[PLT] I$ H: 282033403 M: 368890 (0.999) S: 285814314 (1.012)
+[PLT] D$ H: 56990189 M: 1891 (1.000) S: 84100026 (1.476)
+======================================================================
 2026-10-06: M extension (MUL and DIV instructions)
 2K performance run parameters for coremark.
 CoreMark Size    : 666

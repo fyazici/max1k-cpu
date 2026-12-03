@@ -1,10 +1,11 @@
-ENTRY(reset_handler);
- 
 MEMORY
 {
 	ram (rwx) : ORIGIN = 0x00000000, LENGTH = 8M
 }
- 
+
+. = ORIGIN(ram);
+ENTRY(reset_handler);
+
 SECTIONS {
 	.text : {
 		*(.vectors)	/* Vector table */
